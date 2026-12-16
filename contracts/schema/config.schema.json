@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "deskisle-config",
+  "title": "DeskIsle config shape accepted by readers",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "partitions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/partition" }
+    },
+    "settings": { "$ref": "#/$defs/settings" },
+    "layoutPresets": { "type": "array" }
+  },
+  "required": ["partitions"],
+  "$defs": {
+    "settings": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "schemaVersion": { "const": 1 }
+      }
+    },
+    "partition": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["portal", "notes", "todo"] },
+        "title": { "type": "string" },
+        "screenKey": { "type": ["string", "null"] },
+        "createdScreenKey": { "type": ["string", "null"] },
+        "screenId": { "type": ["string", "number", "null"] },
+        "passcodeHash": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

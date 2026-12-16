@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>DeskIsle</RootNamespace>
+    <AssemblyName>DeskIsle</AssemblyName>
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+    <Authors>DeskIsle Team</Authors>
+    <Product>DeskIsle 桌岛</Product>
+    <Description>极简优雅的 Windows 原生桌面分区收纳与效率管家</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 源码上提到 windows/ 后，测试工程与发布产物同处一层：显式排除，避免被主工程默认 glob 收进去。 -->
+    <Compile Remove="Tests\**\*.cs;dist\**\*.cs;DeskIsle.Core\**\*.cs" />
+    <None Remove="Tests\**;dist\**;DeskIsle.Core\**" />
+    <EmbeddedResource Remove="DeskIsle.Core\**" />
+    <None Update="Resources\app.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="DeskIsle.Core\DeskIsle.Core.csproj" />
+    <!-- 这些文件改由 DeskIsle.Core 编译，留在原路径是为了不把移动文件和改行为混在一起。 -->
+    <Compile Remove="Services\LayoutEngine.cs;Services\PartitionMetrics.cs;Services\FileKinds.cs;Services\PortalDirectoryScan.cs;Services\QueryMatcher.cs;Services\PartitionTitle.cs;Services\DeskFont.cs;Services\PartitionHiddenState.cs;Services\FadeState.cs;Services\CollapseAnimationState.cs;Services\PartitionSections.cs;Services\WindowsTheme.cs;Models\PartitionModel.cs;Models\PartitionStyle.cs;Services\PartitionLook.cs;Services\FileMover.cs;Models\LayoutPreset.cs;Models\TodoItem.cs;Services\TodoDue.cs;Services\PasscodeHash.cs;Services\PasscodeState.cs;Services\PasscodeAutoLock.cs;Services\PasscodeSectionState.cs;Models\JsonCompat.cs;Services\FileSelection.cs;Services\FileClipboard.cs;Services\FileUndo.cs;Services\RecycleBinIndex.cs;Services\FileKeyShortcuts.cs;Services\FileDragLaunch.cs;Services\FileSelectionScope.cs;Services\TypeToSelect.cs;Services\MonitorKeys.cs;Services\ScreenSizePresets.cs;Services\ScreenFrameSettler.cs;Services\PhysicalGeometryScale.cs" />
+  </ItemGroup>
+
+</Project>

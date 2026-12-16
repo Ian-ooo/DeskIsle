@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "partitions": [
+    {
+      "id": "p-notes",
+      "type": "notes",
+      "title": "随手便签",
+      "screenKey": "edid:example",
+      "createdScreenKey": "uuid:created-on-mac",
+      "screenId": "\\\\.\\DISPLAY1",
+      "noteContent": ""
+    }
+  ],
+  "settings": {
+    "globalShortcut": "Alt+D",
+    "searchShortcut": "Alt+F"
+  }
+}

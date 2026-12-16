@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    不依赖 WPF / Win32 的纯逻辑。源文件仍留在原来的 Services / Models 目录，
+    由本项目编译；主工程排除这些文件，测试工程只引用本项目。
+    目标框架是 net8.0，这样 macOS 上也能跑测试。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>DeskIsle</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Services\LayoutEngine.cs" Link="Services\LayoutEngine.cs" />
+    <Compile Include="..\Services\PartitionMetrics.cs" Link="Services\PartitionMetrics.cs" />
+    <Compile Include="..\Services\FileKinds.cs" Link="Services\FileKinds.cs" />
+    <Compile Include="..\Services\PortalDirectoryScan.cs" Link="Services\PortalDirectoryScan.cs" />
+    <Compile Include="..\Services\QueryMatcher.cs" Link="Services\QueryMatcher.cs" />
+    <Compile Include="..\Services\PartitionTitle.cs" Link="Services\PartitionTitle.cs" />
+    <Compile Include="..\Services\DeskFont.cs" Link="Services\DeskFont.cs" />
+    <Compile Include="..\Services\PartitionHiddenState.cs" Link="Services\PartitionHiddenState.cs" />
+    <Compile Include="..\Services\FadeState.cs" Link="Services\FadeState.cs" />
+    <Compile Include="..\Services\CollapseAnimationState.cs" Link="Services\CollapseAnimationState.cs" />
+    <Compile Include="..\Services\PartitionSections.cs" Link="Services\PartitionSections.cs" />
+    <Compile Include="..\Services\WindowsTheme.cs" Link="Services\WindowsTheme.cs" />
+    <Compile Include="..\Models\PartitionModel.cs" Link="Models\PartitionModel.cs" />
+    <Compile Include="..\Models\PartitionStyle.cs" Link="Models\PartitionStyle.cs" />
+    <Compile Include="..\Services\PartitionLook.cs" Link="Services\PartitionLook.cs" />
+    <Compile Include="..\Services\FileMover.cs" Link="Services\FileMover.cs" />
+    <Compile Include="..\Models\LayoutPreset.cs" Link="Models\LayoutPreset.cs" />
+    <Compile Include="..\Models\TodoItem.cs" Link="Models\TodoItem.cs" />
+    <Compile Include="..\Services\TodoDue.cs" Link="Services\TodoDue.cs" />
+    <Compile Include="..\Services\PasscodeHash.cs" Link="Services\PasscodeHash.cs" />
+    <Compile Include="..\Services\PasscodeState.cs" Link="Services\PasscodeState.cs" />
+    <Compile Include="..\Services\PasscodeAutoLock.cs" Link="Services\PasscodeAutoLock.cs" />
+    <Compile Include="..\Services\PasscodeSectionState.cs" Link="Services\PasscodeSectionState.cs" />
+    <Compile Include="..\Models\JsonCompat.cs" Link="Models\JsonCompat.cs" />
+    <Compile Include="..\Services\FileSelection.cs" Link="Services\FileSelection.cs" />
+    <Compile Include="..\Services\FileClipboard.cs" Link="Services\FileClipboard.cs" />
+    <Compile Include="..\Services\FileUndo.cs" Link="Services\FileUndo.cs" />
+    <Compile Include="..\Services\RecycleBinIndex.cs" Link="Services\RecycleBinIndex.cs" />
+    <Compile Include="..\Services\FileKeyShortcuts.cs" Link="Services\FileKeyShortcuts.cs" />
+    <Compile Include="..\Services\FileDragLaunch.cs" Link="Services\FileDragLaunch.cs" />
+    <Compile Include="..\Services\FileSelectionScope.cs" Link="Services\FileSelectionScope.cs" />
+    <Compile Include="..\Services\TypeToSelect.cs" Link="Services\TypeToSelect.cs" />
+    <Compile Include="..\Services\MonitorKeys.cs" Link="Services\MonitorKeys.cs" />
+    <Compile Include="..\Services\ScreenSizePresets.cs" Link="Services\ScreenSizePresets.cs" />
+    <Compile Include="..\Services\ScreenFrameSettler.cs" Link="Services\ScreenFrameSettler.cs" />
+    <Compile Include="..\Services\PhysicalGeometryScale.cs" Link="Services\PhysicalGeometryScale.cs" />
+  </ItemGroup>
+
+</Project>

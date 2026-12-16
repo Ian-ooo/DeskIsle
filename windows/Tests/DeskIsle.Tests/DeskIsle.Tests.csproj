@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Windows 端的单元测试工程
+    ────────────────────────────────────────────────────────────────
+    ⚠️ 这个工程刻意把 TargetFramework 定为 **net8.0**（而不是主工程的
+    net8.0-windows），原因只有一个：**它必须能在非 Windows 机器上跑起来**。
+    WPF targeted 的程序集即使在 macOS 上能靠 EnableWindowsTargeting 编译，
+    也照样无法 `dotnet test`（运行时找不到 Windows 基金会程序集）。
+
+    纯逻辑在 DeskIsle.Core（net8.0）里编译，本工程只 ProjectReference，
+    不再手工维护 Compile Include。WPF / Win32 文件留在主工程，不要加进 Core。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>DeskIsle.Tests</RootNamespace>
+    <AssemblyName>DeskIsle.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\DeskIsle.Core\DeskIsle.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+</Project>

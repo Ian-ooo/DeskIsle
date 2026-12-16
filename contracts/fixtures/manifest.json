@@ -1,0 +1,15 @@
+{
+  "fixtures": [
+    {
+      "file": "mac-fresh.json",
+      "schemaVersion": 1,
+      "versionLocation": "top"
+    },
+    {
+      "file": "windows-writer.json",
+      "schemaVersion": 1,
+      "versionLocation": "top",
+      "passthrough": ["createdScreenKey"]
+    }
+  ]
+}
