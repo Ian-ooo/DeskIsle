@@ -89,4 +89,11 @@ public enum InvoiceStore {
     public static func storedPath(directory: String, fileName: String) -> String {
         (directory as NSString).appendingPathComponent(fileName)
     }
+
+    /// 只删分区目录里的这一份副本，不碰导入前的原件。
+    public static func deleteStoredFile(directory: String, fileName: String, appSupport: URL) {
+        let path = storedPath(directory: directory, fileName: fileName)
+        guard isInsideInvoicesRoot(path, appSupport: appSupport) else { return }
+        try? FileManager.default.removeItem(atPath: path)
+    }
 }

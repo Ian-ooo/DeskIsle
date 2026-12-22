@@ -19,6 +19,7 @@ final class InvoiceFieldsTests: XCTestCase {
         XCTAssertEqual(draft.title, "上海星河科技有限公司")
         XCTAssertEqual(draft.amount, 1280.00)
         XCTAssertEqual(draft.date, "2026-12-08")
+        XCTAssertEqual(draft.number, "2431200000001280")
     }
 
     func testDoesNotTakeTaxAsTotal() {
@@ -62,6 +63,24 @@ final class InvoiceFieldsTests: XCTestCase {
         XCTAssertEqual(draft.amount, 2703.00)
         XCTAssertEqual(draft.date, "2026-12-21")
     }
+
+    func testInvoiceNumberWhenLabelAndValueAreSplitByOCR() {
+        let text = """
+        发票号码：
+        开票日期：
+        26517000000946493200
+        2026年12月21日
+        """
+        XCTAssertEqual(InvoiceFields.extract(from: text).number, "26517000000946493200")
+    }
+
+    func testPaperInvoiceNumberCombinesCodeAndNumber() {
+        let text = """
+        发票代码：011002000311
+        发票号码：12345678
+        """
+        XCTAssertEqual(InvoiceFields.extract(from: text).number, "011002000311-12345678")
+    }
 }
 
 final class InvoiceCatalogTests: XCTestCase {
@@ -94,6 +113,19 @@ final class InvoiceCatalogTests: XCTestCase {
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
         let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 22))!
         XCTAssertEqual(InvoiceCatalog.monthlyUnreimbursedTotal(items, now: now, calendar: cal), 100)
+    }
+
+    func testDuplicateUsesInvoiceNumber() {
+        let items = [
+            item(id: "1", file: "photo.jpg", hash: "aaa"),
+            item(id: "2", file: "scan.pdf", hash: "bbb")
+        ]
+        var numbered = items
+        numbered[0]["invoiceNumber"] = "26517000000946493200"
+        numbered[1]["invoiceNumber"] = "26517000000946493200"
+        XCTAssertEqual(InvoiceCatalog.duplicate(ofNumber: "26517000000946493200", in: numbered, excludingID: "2")?["id"] as? String, "1")
+        XCTAssertNil(InvoiceCatalog.duplicate(ofNumber: "", in: numbered))
+        XCTAssertNil(InvoiceCatalog.duplicate(of: "ccc", in: numbered))
     }
 
     func testSortMissingValuesLast() {

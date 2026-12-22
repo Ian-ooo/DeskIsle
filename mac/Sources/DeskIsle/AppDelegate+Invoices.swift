@@ -45,6 +45,7 @@ extension AppDelegate {
                     "id": UUID().uuidString,
                     "fileName": fileName,
                     "contentHash": hash,
+                    "invoiceNumber": "",
                     "title": "",
                     "date": "",
                     "reimbursed": false,
@@ -85,20 +86,66 @@ extension AppDelegate {
     }
 
     func recognizeInvoice(partitionID: String, invoiceID: String, filePath: String) {
+        let directory = ensureInvoiceDirectory(for: partitionID)
+        let existing = config.invoices(of: partitionID)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let filled = Self.missingInvoiceNumbers(in: existing, directory: directory, excludingID: invoiceID)
             let draft = InvoiceRecognizer.recognize(filePath: filePath)
             DispatchQueue.main.async {
+                self?.applyFilledInvoiceNumbers(partitionID: partitionID, filled: filled)
                 self?.applyRecognitionDraft(partitionID: partitionID, invoiceID: invoiceID, draft: draft)
             }
         }
     }
 
+    static func missingInvoiceNumbers(in items: [[String: Any]], directory: String,
+                                      excludingID: String) -> [String: String] {
+        var filled: [String: String] = [:]
+        for item in items {
+            guard let id = item["id"] as? String, id != excludingID else { continue }
+            let current = InvoiceFields.normalizeNumber((item["invoiceNumber"] as? String) ?? "")
+            if !current.isEmpty { continue }
+            guard let fileName = item["fileName"] as? String else { continue }
+            let path = InvoiceStore.storedPath(directory: directory, fileName: fileName)
+            let number = InvoiceRecognizer.recognize(filePath: path).number
+            if !number.isEmpty { filled[id] = number }
+        }
+        return filled
+    }
+
+    func applyFilledInvoiceNumbers(partitionID: String, filled: [String: String]) {
+        guard !filled.isEmpty else { return }
+        config.updateUI { raw in
+            guard var parts = raw["partitions"] as? [[String: Any]],
+                  let i = parts.firstIndex(where: { ($0["id"] as? String) == partitionID }) else { return }
+            var list = parts[i]["invoices"] as? [[String: Any]] ?? []
+            for j in list.indices {
+                guard let id = list[j]["id"] as? String, let number = filled[id] else { continue }
+                if (list[j]["invoiceNumber"] as? String ?? "").isEmpty {
+                    list[j]["invoiceNumber"] = number
+                }
+            }
+            parts[i]["invoices"] = list
+            raw["partitions"] = parts
+        }
+    }
+
     func applyRecognitionDraft(partitionID: String, invoiceID: String, draft: InvoiceFields.Draft) {
+        let directory = ensureInvoiceDirectory(for: partitionID)
+        var discardedFileName: String?
         config.updateUI { raw in
             guard var parts = raw["partitions"] as? [[String: Any]],
                   let i = parts.firstIndex(where: { ($0["id"] as? String) == partitionID }) else { return }
             var list = parts[i]["invoices"] as? [[String: Any]] ?? []
             guard let j = list.firstIndex(where: { ($0["id"] as? String) == invoiceID }) else { return }
+            if !draft.number.isEmpty,
+               InvoiceCatalog.duplicate(ofNumber: draft.number, in: list, excludingID: invoiceID) != nil {
+                discardedFileName = list[j]["fileName"] as? String
+                list.remove(at: j)
+                parts[i]["invoices"] = list
+                raw["partitions"] = parts
+                return
+            }
             // 用户已经手改过的字段不覆盖。
             if (list[j]["title"] as? String ?? "").isEmpty, !draft.title.isEmpty {
                 list[j]["title"] = draft.title
@@ -109,9 +156,18 @@ extension AppDelegate {
             if (list[j]["date"] as? String ?? "").isEmpty, !draft.date.isEmpty {
                 list[j]["date"] = draft.date
             }
+            if (list[j]["invoiceNumber"] as? String ?? "").isEmpty, !draft.number.isEmpty {
+                list[j]["invoiceNumber"] = draft.number
+            }
             if !draft.isEmpty { list[j]["recognitionDraft"] = true }
             parts[i]["invoices"] = list
             raw["partitions"] = parts
+        }
+        if let discardedFileName {
+            InvoiceStore.deleteStoredFile(directory: directory, fileName: discardedFileName,
+                                          appSupport: appSupportDirectory)
+            Toast.shared.show("这张发票已经导入过", detail: discardedFileName, icon: "exclamationmark.triangle.fill")
+            autoFitHeight(partitionID)
         }
         saveSoon(0.2)
     }

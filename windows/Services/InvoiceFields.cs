@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace DeskIsle.Services
 {
     /// <summary>
-    /// 从发票文字里抽出金额、日期、抬头。识别结果只是草稿，调用方必须允许手改。
+    /// 从发票文字里抽出金额、日期、抬头、发票号码。识别结果只是草稿，调用方必须允许手改。
     /// 规则与 mac <c>DeskIsleCore.InvoiceFields</c> 同源。
     /// </summary>
     public static class InvoiceFields
@@ -17,7 +17,8 @@ namespace DeskIsle.Services
             public string Title { get; set; } = "";
             public double? Amount { get; set; }
             public string Date { get; set; } = "";
-            public bool IsEmpty => string.IsNullOrEmpty(Title) && Amount == null && string.IsNullOrEmpty(Date);
+            public string Number { get; set; } = "";
+            public bool IsEmpty => string.IsNullOrEmpty(Title) && Amount == null && string.IsNullOrEmpty(Date) && string.IsNullOrEmpty(Number);
         }
 
         public static Draft Extract(string? raw)
@@ -28,7 +29,8 @@ namespace DeskIsle.Services
             {
                 Title = ExtractTitle(text),
                 Amount = ExtractAmount(text),
-                Date = ExtractDate(text)
+                Date = ExtractDate(text),
+                Number = ExtractNumber(text)
             };
         }
 
@@ -99,6 +101,39 @@ namespace DeskIsle.Services
                 if (cleaned.Length >= 2) return cleaned;
             }
             return "";
+        }
+
+        /// <summary>同一张发票按发票号码判断。数电票是 20 位号码；纸质票用发票代码加 8 位号码。</summary>
+        internal static string ExtractNumber(string text)
+        {
+            string number = FirstInvoiceNumber(text);
+            if (string.IsNullOrEmpty(number)) return "";
+            if (number.Length >= 20) return number;
+            Match code = Regex.Match(text, @"发票代码\s*[:：]?\s*([0-9]{10,12})");
+            if (!code.Success) return number;
+            return code.Groups[1].Value + "-" + number;
+        }
+
+        static string FirstInvoiceNumber(string text)
+        {
+            string[] labels = { "发票号码", "发票编号", "发票号" };
+            foreach (string label in labels)
+            {
+                Match sameLine = Regex.Match(text, label + @"\s*[:：]?\s*([0-9]{8,20})");
+                if (sameLine.Success) return sameLine.Groups[1].Value;
+            }
+            // OCR 常把「发票号码」和数字拆到不同行，中间还可能夹着「开票日期」。
+            Match labeled = Regex.Match(text, @"发票(?:号码|编号|号)\s*[:：]?");
+            if (!labeled.Success) return "";
+            string window = text.Substring(labeled.Index + labeled.Length);
+            if (window.Length > 96) window = window.Substring(0, 96);
+            Match nearby = Regex.Match(window, @"([0-9]{8,20})");
+            return nearby.Success ? nearby.Groups[1].Value : "";
+        }
+
+        public static string NormalizeNumber(string? raw)
+        {
+            return (raw ?? "").Replace(" ", "").Trim();
         }
 
         internal static string CleanTitle(string raw)

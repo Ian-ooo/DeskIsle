@@ -28,6 +28,7 @@ namespace DeskIsle.Tests
             Assert.Equal("上海星河科技有限公司", draft.Title);
             Assert.Equal(1280.00, draft.Amount);
             Assert.Equal("2026-12-08", draft.Date);
+            Assert.Equal("2431200000001280", draft.Number);
         }
 
         [Fact]
@@ -68,6 +69,41 @@ namespace DeskIsle.Tests
             Assert.Equal("泰和泰（北京）律师事务所", draft.Title);
             Assert.Equal(2703.00, draft.Amount);
             Assert.Equal("2026-12-21", draft.Date);
+        }
+
+        [Fact]
+        public void Extract_InvoiceNumberWhenLabelAndValueAreSplitByOCR()
+        {
+            const string text = """
+            发票号码：
+            开票日期：
+            26517000000946493200
+            2026年12月21日
+            """;
+            Assert.Equal("26517000000946493200", InvoiceFields.Extract(text).Number);
+        }
+
+        [Fact]
+        public void Extract_PaperInvoiceNumberCombinesCodeAndNumber()
+        {
+            const string text = """
+            发票代码：011002000311
+            发票号码：12345678
+            """;
+            Assert.Equal("011002000311-12345678", InvoiceFields.Extract(text).Number);
+        }
+
+        [Fact]
+        public void Duplicate_UsesInvoiceNumber()
+        {
+            var items = new List<InvoiceItem>
+            {
+                new() { Id = "1", FileName = "photo.jpg", ContentHash = "aaa", InvoiceNumber = "26517000000946493200" },
+                new() { Id = "2", FileName = "scan.pdf", ContentHash = "bbb", InvoiceNumber = "26517000000946493200" }
+            };
+            Assert.Equal("1", InvoiceCatalog.DuplicateNumber("26517000000946493200", items, "2")!.Id);
+            Assert.Null(InvoiceCatalog.DuplicateNumber("", items));
+            Assert.Null(InvoiceCatalog.Duplicate("ccc", items));
         }
 
         [Fact]

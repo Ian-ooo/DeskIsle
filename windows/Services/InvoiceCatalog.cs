@@ -63,7 +63,8 @@ namespace DeskIsle.Services
                 DisplayTitle(item.Title, item.FileName),
                 item.FileName ?? "",
                 FormatAmount(item.Amount),
-                item.Date ?? "");
+                item.Date ?? "",
+                item.InvoiceNumber ?? "");
             return hay.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
@@ -105,6 +106,16 @@ namespace DeskIsle.Services
         {
             if (string.IsNullOrEmpty(hash) || items == null) return null;
             return items.FirstOrDefault(i => string.Equals(i.ContentHash, hash, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>同一张发票以发票号码为准。号码为空时不能据此判重。</summary>
+        public static InvoiceItem? DuplicateNumber(string? number, IEnumerable<InvoiceItem>? items, string? excludingId = null)
+        {
+            string needle = InvoiceFields.NormalizeNumber(number);
+            if (needle.Length == 0 || items == null) return null;
+            return items.FirstOrDefault(i =>
+                (string.IsNullOrEmpty(excludingId) || !string.Equals(i.Id, excludingId, StringComparison.Ordinal))
+                && string.Equals(InvoiceFields.NormalizeNumber(i.InvoiceNumber), needle, StringComparison.Ordinal));
         }
 
         sealed class InvoiceComparer : IComparer<InvoiceItem>

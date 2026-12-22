@@ -244,20 +244,54 @@ namespace DeskIsle.Controls
         {
             try
             {
+                await BackfillInvoiceNumbersAsync(item.Id);
                 var draft = await InvoiceRecognizer.RecognizeAsync(stored);
                 await Dispatcher.InvokeAsync(() =>
                 {
+                    if (_partition?.Invoices == null) return;
+                    if (!string.IsNullOrWhiteSpace(draft.Number)
+                        && InvoiceCatalog.DuplicateNumber(draft.Number, _partition.Invoices, item.Id) != null)
+                    {
+                        _partition.Invoices.Remove(item);
+                        InvoiceStore.DeleteStoredFile(_partition.FolderPath ?? "", item.FileName ?? "",
+                            InvoiceStore.AppSupportDirectory());
+                        MessageBox.Show("这张发票已经导入过：" + (item.FileName ?? ""), "重复导入");
+                        _onDataChanged?.Invoke();
+                        Refresh();
+                        return;
+                    }
                     if (string.IsNullOrWhiteSpace(item.Title) && !string.IsNullOrWhiteSpace(draft.Title))
                         item.Title = draft.Title;
                     if (item.Amount == null && draft.Amount != null) item.Amount = draft.Amount;
                     if (string.IsNullOrWhiteSpace(item.Date) && !string.IsNullOrWhiteSpace(draft.Date))
                         item.Date = draft.Date;
+                    if (string.IsNullOrWhiteSpace(item.InvoiceNumber) && !string.IsNullOrWhiteSpace(draft.Number))
+                        item.InvoiceNumber = draft.Number;
                     if (!draft.IsEmpty) item.RecognitionDraft = true;
                     _onDataChanged?.Invoke();
                     Refresh();
                 });
             }
             catch { }
+        }
+
+        async Task BackfillInvoiceNumbersAsync(string excludingId)
+        {
+            if (_partition?.Invoices == null) return;
+            string directory = _partition.FolderPath ?? "";
+            foreach (var other in _partition.Invoices.ToList())
+            {
+                if (string.Equals(other.Id, excludingId, StringComparison.Ordinal)) continue;
+                if (!string.IsNullOrWhiteSpace(other.InvoiceNumber)) continue;
+                string path = InvoiceStore.StoredPath(directory, other.FileName ?? "");
+                var draft = await InvoiceRecognizer.RecognizeAsync(path);
+                if (string.IsNullOrWhiteSpace(draft.Number)) continue;
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (string.IsNullOrWhiteSpace(other.InvoiceNumber))
+                        other.InvoiceNumber = draft.Number;
+                });
+            }
         }
 
         void Search_TextChanged(object sender, TextChangedEventArgs e)

@@ -16,6 +16,10 @@ namespace DeskIsle.Models
         [JsonPropertyName("contentHash")]
         public string ContentHash { get; set; } = "";
 
+        /// <summary>发票号码。同一张发票按这个字段判断，不按文件内容。</summary>
+        [JsonPropertyName("invoiceNumber")]
+        public string InvoiceNumber { get; set; } = "";
+
         /// <summary>抬头。识别失败时留空，列表改显示文件名。</summary>
         [JsonPropertyName("title")]
         public string Title { get; set; } = "";

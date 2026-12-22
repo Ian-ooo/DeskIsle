@@ -60,7 +60,8 @@ public enum InvoiceCatalog {
         let title = displayTitle(title: item["title"] as? String, fileName: fileName)
         let amount = formatAmount(amountValue(item["amount"]))
         let date = (item["date"] as? String) ?? ""
-        let hay = [title, fileName, amount, date].joined(separator: " ")
+        let number = (item["invoiceNumber"] as? String) ?? ""
+        let hay = [title, fileName, amount, date, number].joined(separator: " ")
         return hay.localizedCaseInsensitiveContains(q)
     }
 
@@ -123,5 +124,16 @@ public enum InvoiceCatalog {
     public static func duplicate(of hash: String, in items: [[String: Any]]) -> [String: Any]? {
         guard !hash.isEmpty else { return nil }
         return items.first { ($0["contentHash"] as? String) == hash }
+    }
+
+    /// 同一张发票以发票号码为准。号码为空时不能据此判重。
+    public static func duplicate(ofNumber number: String, in items: [[String: Any]],
+                                 excludingID: String = "") -> [String: Any]? {
+        let needle = InvoiceFields.normalizeNumber(number)
+        guard !needle.isEmpty else { return nil }
+        return items.first { item in
+            if !excludingID.isEmpty, (item["id"] as? String) == excludingID { return false }
+            return InvoiceFields.normalizeNumber((item["invoiceNumber"] as? String) ?? "") == needle
+        }
     }
 }

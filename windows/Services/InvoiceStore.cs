@@ -117,5 +117,13 @@ namespace DeskIsle.Services
 
         public static string StoredPath(string directory, string fileName)
             => Path.Combine(directory, fileName);
+
+        /// <summary>只删分区目录里的这一份副本，不碰导入前的原件。</summary>
+        public static void DeleteStoredFile(string directory, string fileName, string appSupport)
+        {
+            string path = StoredPath(directory, fileName);
+            if (!IsInsideInvoicesRoot(path, appSupport)) return;
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+        }
     }
 }

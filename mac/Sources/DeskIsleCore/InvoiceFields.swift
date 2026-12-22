@@ -1,29 +1,32 @@
 import Foundation
 
-/// 从发票文字里抽出金额、日期、抬头。识别结果只是草稿，调用方必须允许手改。
+/// 从发票文字里抽出金额、日期、抬头、发票号码。识别结果只是草稿，调用方必须允许手改。
 public enum InvoiceFields {
     public struct Draft: Equatable {
         public var title: String
         public var amount: Double?
         public var date: String
+        public var number: String
 
-        public init(title: String = "", amount: Double? = nil, date: String = "") {
+        public init(title: String = "", amount: Double? = nil, date: String = "", number: String = "") {
             self.title = title
             self.amount = amount
             self.date = date
+            self.number = number
         }
 
-        public var isEmpty: Bool { title.isEmpty && amount == nil && date.isEmpty }
+        public var isEmpty: Bool { title.isEmpty && amount == nil && date.isEmpty && number.isEmpty }
     }
 
-    /// 从纯文本抽取三个字段。抽不到的项保持空，不编造。
+    /// 从纯文本抽取字段。抽不到的项保持空，不编造。
     public static func extract(from raw: String) -> Draft {
         let text = normalize(raw)
         guard !text.isEmpty else { return Draft() }
         return Draft(
             title: extractTitle(text),
             amount: extractAmount(text),
-            date: extractDate(text)
+            date: extractDate(text),
+            number: extractNumber(text)
         )
     }
 
@@ -90,6 +93,37 @@ public enum InvoiceFields {
             }
         }
         return ""
+    }
+
+    /// 同一张发票按发票号码判断。数电票是 20 位号码；纸质票用发票代码加 8 位号码。
+    static func extractNumber(_ text: String) -> String {
+        let number = firstInvoiceNumber(in: text)
+        guard !number.isEmpty else { return "" }
+        if number.count >= 20 { return number }
+        let code = firstGroup(in: text, pattern: #"发票代码\s*[:：]?\s*([0-9]{10,12})"#) ?? ""
+        if code.isEmpty { return number }
+        return code + "-" + number
+    }
+
+    static func firstInvoiceNumber(in text: String) -> String {
+        let labels = ["发票号码", "发票编号", "发票号"]
+        for label in labels {
+            if let sameLine = firstGroup(in: text, pattern: label + #"\s*[:：]?\s*([0-9]{8,20})"#) {
+                return sameLine
+            }
+        }
+        // Vision 常把「发票号码」和数字拆到不同行，中间还可能夹着「开票日期」。
+        guard let re = try? NSRegularExpression(pattern: #"发票(?:号码|编号|号)\s*[:：]?"#) else { return "" }
+        let range = NSRange(text.startIndex..., in: text)
+        guard let m = re.firstMatch(in: text, range: range),
+              let labelRange = Range(m.range, in: text) else { return "" }
+        let window = String(text[labelRange.upperBound...].prefix(96))
+        return firstGroup(in: window, pattern: #"([0-9]{8,20})"#) ?? ""
+    }
+
+    public static func normalizeNumber(_ raw: String) -> String {
+        raw.replacingOccurrences(of: " ", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func cleanTitle(_ raw: String) -> String {
