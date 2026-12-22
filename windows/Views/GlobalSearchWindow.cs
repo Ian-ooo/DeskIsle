@@ -444,6 +444,29 @@ namespace DeskIsle.Views
                 });
             }
 
+            if (part.Type == "invoice" && part.Invoices != null)
+            {
+                foreach (var invoice in part.Invoices)
+                {
+                    string title = InvoiceCatalog.DisplayTitle(invoice.Title, invoice.FileName);
+                    int? score = QueryMatcher.MatchScore(query, title) ?? QueryMatcher.MatchScore(query, invoice.FileName ?? "");
+                    if (score == null) continue;
+                    string? path = string.IsNullOrWhiteSpace(part.FolderPath)
+                        ? null
+                        : InvoiceStore.StoredPath(part.FolderPath!, invoice.FileName ?? "");
+                    _hits.Add(new SearchHit
+                    {
+                        Kind = "file",
+                        PartitionId = part.Id,
+                        PartitionTitle = partTitle,
+                        Title = title,
+                        Subtitle = partTitle,
+                        Path = path,
+                        Score = score.Value
+                    });
+                }
+            }
+
             // 4. 便签：整段内容里命中就产出**一条**结果（不按行拆，避免一条便签刷满列表）
             if (part.Type == "notes" && !string.IsNullOrWhiteSpace(part.NoteContent))
             {

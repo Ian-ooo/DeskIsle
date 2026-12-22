@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "contracts" / "fixtures"
-ALLOWED = {"portal", "notes", "todo"}
+ALLOWED = {"portal", "notes", "todo", "invoice"}
 
 
 def fail(msg):

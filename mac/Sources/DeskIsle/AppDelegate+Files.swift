@@ -361,6 +361,15 @@ extension AppDelegate {
                 isCompletedCollapsed: !isExpanded,
                 multilineCount: multilineCount
             )
+        case "invoice":
+            let n = InvoiceCatalog.visible(
+                config.invoices(of: id),
+                filter: config.str("invoiceFilter", of: id) ?? "all",
+                query: "",
+                sortBy: config.str("invoiceSortBy", of: id) ?? "date",
+                order: config.str("invoiceSortOrder", of: id) ?? "desc"
+            ).count
+            contentH = PartitionMetrics.invoiceContentHeight(count: n)
         case "portal":
             let path = effectiveBrowsePath(id)   // 子文件夹浏览中 → 用当前目录，而不是根目录
             let n = portalEntryCount(path)

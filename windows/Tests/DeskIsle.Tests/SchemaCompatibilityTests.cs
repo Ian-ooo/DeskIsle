@@ -84,6 +84,35 @@ namespace DeskIsle.Tests
         }
 
         [Fact]
+        public void InvoicePartition_UnknownFieldsSurviveRoundTrip()
+        {
+            const string json = """
+            {
+              "id": "inv1",
+              "type": "invoice",
+              "folderPath": "/tmp/invoices/inv1",
+              "invoiceFilter": "unreimbursed",
+              "invoices": [
+                { "id": "i1", "fileName": "a.pdf", "title": "星河", "amount": 12.5, "futureFlag": "keep" }
+              ],
+              "somethingNew": "keep-me"
+            }
+            """;
+            var model = JsonSerializer.Deserialize<PartitionModel>(json, JsonOptions)!;
+            Assert.Equal("invoice", model.Type);
+            Assert.Equal("unreimbursed", model.InvoiceFilter);
+            Assert.NotNull(model.Invoices);
+            Assert.Equal("星河", model.Invoices![0].Title);
+            Assert.True(model.Invoices[0].ExtraData!.ContainsKey("futureFlag"));
+            Assert.True(model.ExtraData!.ContainsKey("somethingNew"));
+
+            var written = JsonSerializer.SerializeToNode(model, JsonOptions)!.ToJsonString(JsonOptions);
+            using var doc = JsonDocument.Parse(written);
+            Assert.Equal("keep-me", doc.RootElement.GetProperty("somethingNew").GetString());
+            Assert.Equal("keep", doc.RootElement.GetProperty("invoices")[0].GetProperty("futureFlag").GetString());
+        }
+
+        [Fact]
         public void LogicalSizeByScreenTable_SurvivesDictionaryRoundTrip()
         {
             // logicalSizeByScreen 是按屏表。Windows 的 Settings

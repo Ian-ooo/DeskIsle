@@ -49,6 +49,10 @@
     <Compile Include="..\Services\ScreenSizePresets.cs" Link="Services\ScreenSizePresets.cs" />
     <Compile Include="..\Services\ScreenFrameSettler.cs" Link="Services\ScreenFrameSettler.cs" />
     <Compile Include="..\Services\PhysicalGeometryScale.cs" Link="Services\PhysicalGeometryScale.cs" />
+    <Compile Include="..\Services\InvoiceFields.cs" Link="Services\InvoiceFields.cs" />
+    <Compile Include="..\Services\InvoiceCatalog.cs" Link="Services\InvoiceCatalog.cs" />
+    <Compile Include="..\Services\InvoiceStore.cs" Link="Services\InvoiceStore.cs" />
+    <Compile Include="..\Models\InvoiceItem.cs" Link="Models\InvoiceItem.cs" />
   </ItemGroup>
 
 </Project>

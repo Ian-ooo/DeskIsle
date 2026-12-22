@@ -54,6 +54,7 @@ struct PartitionHeaderView: View {
         case "portal": return "📁 "
         case "todo": return "✅ "
         case "notes": return "📝 "
+        case "invoice": return "🧾 "
         default: return "📁 "
         }
     }
@@ -61,7 +62,7 @@ struct PartitionHeaderView: View {
     /// 从当前标题中分离出 icon 和纯文本名称
     private var titleParts: (icon: String, text: String) {
         let full = config.str("title", of: id) ?? type
-        for emoji in ["📁 ", "✅ ", "📝 ", "📥 ", "📁", "✅", "📝", "📥"] {
+        for emoji in ["📁 ", "✅ ", "📝 ", "🧾 ", "📥 ", "📁", "✅", "📝", "🧾", "📥"] {
             if full.hasPrefix(emoji) {
                 let rest = String(full.dropFirst(emoji.count)).trimmingCharacters(in: .whitespaces)
                 let iconWithSpace = emoji.hasSuffix(" ") ? emoji : emoji + " "
@@ -247,6 +248,8 @@ struct PartitionHeaderView: View {
                 let name = (p as NSString).lastPathComponent
                 AppDelegate.shared?.addTodo(id, text: name)
             }
+        case "invoice":
+            AppDelegate.shared?.importInvoices(id, paths: paths)
         default:
             break
         }
@@ -331,6 +334,8 @@ struct PartitionView: View {
             NotesView(id: id, initialText: config.str("noteContent", of: id) ?? "")
         case "todo":
             TodoView(id: id, config: config)
+        case "invoice":
+            InvoiceView(id: id, config: config)
         default:
             Text(type)
                 .font(.system(size: 12))

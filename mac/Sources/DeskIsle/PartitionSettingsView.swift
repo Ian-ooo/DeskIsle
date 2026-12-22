@@ -84,13 +84,14 @@ struct PartitionSettingsView: View {
 
     /// 与 `PartitionView.titleParts` 使用**同一份** emoji 表。两处规则必须一致，
     /// 否则会出现「在设置面板改完标题，标题栏的图标丢了」或「图标叠加两次」。
-    static let typeEmojis = ["📁 ", "✅ ", "📝 ", "📥 ", "📁", "✅", "📝", "📥"]
+    static let typeEmojis = ["📁 ", "✅ ", "📝 ", "🧾 ", "📥 ", "📁", "✅", "📝", "🧾", "📥"]
 
     /// 类型元信息（SF Symbol / 名称 / emoji 前缀 / 主题色），与新建面板同源。
     static let typeMeta: [String: (icon: String, label: String, emoji: String, color: Color)] = [
         "portal": ("folder.fill", "映射文件夹", "📁 ", .blue),
         "todo": ("checkmark.circle.fill", "待办清单", "✅ ", .green),
-        "notes": ("note.text", "随手便签", "📝 ", .orange)
+        "notes": ("note.text", "随手便签", "📝 ", .orange),
+        "invoice": ("doc.text.fill", "发票收集", "🧾 ", .pink)
     ]
 
     init(id: String,

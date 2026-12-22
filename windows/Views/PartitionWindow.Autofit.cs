@@ -70,6 +70,7 @@ namespace DeskIsle.Views
                 // 点「自适应高度」永远只有 180 高，内容被裁掉大半，用户会认为该功能坏了。
                 "notes" => PartitionMetrics.NotesContentHeight(Model.NoteContent, Model.Width),
                 "portal" => PartitionMetrics.ListContentHeight(_entryCountProvider?.Invoke() ?? 0),
+                "invoice" => PartitionMetrics.InvoiceContentHeight(_entryCountProvider?.Invoke() ?? Model.Invoices?.Count ?? 0),
                 _ => 120
             };
 

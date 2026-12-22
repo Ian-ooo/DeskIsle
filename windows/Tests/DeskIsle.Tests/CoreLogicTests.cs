@@ -238,7 +238,7 @@ namespace DeskIsle.Tests
         [Fact]
         public void TitleSplitAndCompose_RoundTrip()
         {
-            foreach (string type in new[] { "notes", "portal", "todo" })
+            foreach (string type in new[] { "notes", "portal", "todo", "invoice" })
             {
                 string icon = PartitionTitle.DefaultIconOf(type);
                 var (gotIcon, gotText) = PartitionTitle.Split(PartitionTitle.Compose(icon, "工作"), type);

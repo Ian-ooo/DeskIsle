@@ -14,6 +14,7 @@ namespace DeskIsle.Tests
         [Theory]
         [InlineData("portal", true)]
         [InlineData("todo", true)]
+        [InlineData("invoice", true)]
         [InlineData("notes", false)]
         [InlineData(null, false)]
         public void 只有映射文件夹与代办清单有B快捷操作栏(string? type, bool expected)
@@ -26,6 +27,7 @@ namespace DeskIsle.Tests
         {
             Assert.Equal(new[] { "A", "B", "C" }, PartitionSections.Composition("portal"));
             Assert.Equal(new[] { "A", "B", "C" }, PartitionSections.Composition("todo"));
+            Assert.Equal(new[] { "A", "B", "C" }, PartitionSections.Composition("invoice"));
             Assert.Equal(new[] { "A", "C" }, PartitionSections.Composition("notes"));
         }
 
@@ -34,6 +36,7 @@ namespace DeskIsle.Tests
         {
             Assert.Equal(PartitionMetrics.ListChromeHeight, PartitionSections.QuickBarHeight("portal"));
             Assert.Equal(PartitionMetrics.TodoChromeHeight, PartitionSections.QuickBarHeight("todo"));
+            Assert.Equal(PartitionMetrics.InvoiceChromeHeight, PartitionSections.QuickBarHeight("invoice"));
             Assert.Equal(0, PartitionSections.QuickBarHeight("notes"));
         }
 

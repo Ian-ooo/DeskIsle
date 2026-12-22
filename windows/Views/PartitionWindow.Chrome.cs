@@ -186,7 +186,15 @@ namespace DeskIsle.Views
             IconText.Text = icon;
             TitleDisplay.Text = text;
 
-            if (Model.Type == "todo")
+            if (Model.Type == "invoice")
+            {
+                int total = Model.Invoices?.Count ?? 0;
+                BadgeText.Text = total.ToString();
+                BadgeText.Foreground = ThemeManager.Brush("TextSecondaryBrush");
+                BadgeBorder.Background = ThemeManager.Brush("SubtleHoverFillBrush");
+                BadgeBorder.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else if (Model.Type == "todo")
             {
                 int total = Model.Todos.Count;
                 if (total > 0)

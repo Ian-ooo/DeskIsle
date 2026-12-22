@@ -17,7 +17,8 @@ struct NewPartitionView: View {
     private let types: [(key: String, icon: String, label: String, emoji: String, color: Color)] = [
         ("portal", "folder.fill", "映射文件夹", "📁 ", .blue),
         ("todo", "checkmark.circle.fill", "待办清单", "✅ ", .green),
-        ("notes", "note.text", "随手便签", "📝 ", .orange)
+        ("notes", "note.text", "随手便签", "📝 ", .orange),
+        ("invoice", "doc.text.fill", "发票收集", "🧾 ", .pink)
     ]
 
     private var currentTypeInfo: (key: String, icon: String, label: String, emoji: String, color: Color) {

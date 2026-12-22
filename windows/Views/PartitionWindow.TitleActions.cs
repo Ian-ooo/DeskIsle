@@ -73,6 +73,24 @@ namespace DeskIsle.Views
         {
             if (BlockedByLock("删除")) return;
 
+            if (Model.Type == "invoice")
+            {
+                var choice = MessageBox.Show(
+                    "移除发票分区「" + Model.Title + "」？\n\n是：同时删除该分区目录里的发票文件\n否：只移除分区，保留文件\n取消：不删除\n\n导入前的原件不会被改动。",
+                    "移除发票分区", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                if (choice == MessageBoxResult.Cancel) return;
+                if (choice == MessageBoxResult.Yes && !string.IsNullOrWhiteSpace(Model.FolderPath))
+                {
+                    try { InvoiceStore.DeleteZoneFiles(Model.FolderPath!, InvoiceStore.AppSupportDirectory()); }
+                    catch (Exception ex) { MessageBox.Show(ex.Message, "删除发票文件"); return; }
+                }
+                _config.Partitions.Remove(Model);
+                _config.Save();
+                Host?.AfterPartitionRemoved(Model.Id);
+                Close();
+                return;
+            }
+
             var res = MessageBox.Show("确定要移除该分区吗？\n（此操作仅移除分区视窗，不会删除本地任何物理文件）",
                                       "移除分区", MessageBoxButton.OKCancel, MessageBoxImage.Question);
             if (res == MessageBoxResult.OK)

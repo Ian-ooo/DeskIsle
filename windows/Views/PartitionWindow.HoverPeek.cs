@@ -154,6 +154,14 @@ namespace DeskIsle.Views
                 (ContentHost.Content as NotesView)?.BindData(Model, () => _config.Save());
                 e.Handled = true;
             }
+            else if (Model.Type == "invoice")
+            {
+                if (e.Data.GetData(DataFormats.FileDrop) is string[] invoicePaths)
+                {
+                    (ContentHost.Content as InvoiceView)?.ImportPaths(invoicePaths);
+                    e.Handled = true;
+                }
+            }
             else if (Model.Type == "todo")
             {
                 Model.Todos ??= new List<TodoItem>();

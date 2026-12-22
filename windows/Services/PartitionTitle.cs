@@ -25,6 +25,7 @@ namespace DeskIsle.Services
             "portal" => "📁",
             "todo" => "✅",
             "notes" => "📝",
+            "invoice" => "🧾",
                 _ => "📦"
         };
 

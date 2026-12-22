@@ -47,6 +47,7 @@ namespace DeskIsle.Views
             if (TypePortal.IsChecked == true) SetType("portal", "📁", "映射文件夹");
             else if (TypeTodo.IsChecked == true) SetType("todo", "✅", "待办清单");
             else if (TypeNotes.IsChecked == true) SetType("notes", "📝", "随手便签");
+            else if (TypeInvoice.IsChecked == true) SetType("invoice", "🧾", "本月发票");
         }
 
         private void SetType(string type, string icon, string defaultLabel)
@@ -172,7 +173,11 @@ namespace DeskIsle.Views
                 // 取 max 而非直接用默认高度：用户把「最小高度」抬到默认高度之上时，
                 // 新建分区若仍按默认高度生成，一落地就违反自己的下限设定。
                 Height = initialHeight,
-                FolderPath = (_selectedType == "portal") ? _selectedFolder : null
+                FolderPath = (_selectedType == "portal") ? _selectedFolder : null,
+                Invoices = _selectedType == "invoice" ? new System.Collections.Generic.List<InvoiceItem>() : null,
+                InvoiceFilter = _selectedType == "invoice" ? "all" : null,
+                InvoiceSortBy = _selectedType == "invoice" ? "date" : null,
+                InvoiceSortOrder = _selectedType == "invoice" ? "desc" : null
             };
 
             DialogResult = true;

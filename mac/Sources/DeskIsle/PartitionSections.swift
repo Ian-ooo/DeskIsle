@@ -65,7 +65,7 @@ enum PartitionSections {
     /// portal：排序/搜索/新建/刷新/在访达打开；todo：添加输入框 + 筛选栏。
     /// notes 没有 B，内容区从 A 下方直接开始。
     static func hasQuickBar(type: String) -> Bool {
-        type == "portal" || type == "todo"
+        type == "portal" || type == "todo" || type == "invoice"
     }
 
     /// 该分区由哪几段组成（用于文档/口径核对，渲染由 PartitionView 分派）。

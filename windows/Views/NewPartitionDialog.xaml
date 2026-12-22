@@ -52,6 +52,7 @@
                         <RadioButton x:Name="TypePortal" GroupName="PType" Content="📁 映射" IsChecked="True" Checked="Type_Checked" Style="{DynamicResource TypeRadioStyle}"/>
                         <RadioButton x:Name="TypeTodo" GroupName="PType" Content="✅ 待办" Checked="Type_Checked" Style="{DynamicResource TypeRadioStyle}"/>
                         <RadioButton x:Name="TypeNotes" GroupName="PType" Content="📝 便签" Checked="Type_Checked" Style="{DynamicResource TypeRadioStyle}"/>
+                        <RadioButton x:Name="TypeInvoice" GroupName="PType" Content="🧾 发票" Checked="Type_Checked" Style="{DynamicResource TypeRadioStyle}"/>
                     </UniformGrid>
                 </StackPanel>
 

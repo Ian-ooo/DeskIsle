@@ -636,6 +636,15 @@ extension AppDelegate {
         case "todo":
             defaultTitle = "✅ 今日待办清单"
             part["todos"] = [[String: Any]]()
+        case "invoice":
+            defaultTitle = "🧾 本月发票"
+            let dir = (try? InvoiceStore.createZoneDirectory(
+                appSupport: config.url.deletingLastPathComponent(), partitionID: id))
+            part["folderPath"] = dir?.path ?? ""
+            part["invoices"] = [[String: Any]]()
+            part["invoiceFilter"] = "all"
+            part["invoiceSortBy"] = "date"
+            part["invoiceSortOrder"] = "desc"
         default:
             defaultTitle = "📝 随手便签"
             part["noteContent"] = ""
@@ -729,18 +738,39 @@ extension AppDelegate {
         if blockedByLock(id, action: "删除") { return }
         let title = config.str("title", of: id) ?? "该分区"
         let alert = NSAlert()
+        let type = config.str("type", of: id) ?? ""
         alert.messageText = "移除分区「\(title)」？"
-        alert.informativeText = "仅从 DeskIsle 中解绑，不会删除本地源文件。"
-        alert.addButton(withTitle: "移除分区")
-        alert.addButton(withTitle: "取消")
+        if type == "invoice" {
+            alert.informativeText = "可以只移除分区并保留已导入的发票文件，也可以连同该分区目录里的文件一起删除。导入前的原件不会被改动。"
+            alert.addButton(withTitle: "只移除分区")
+            alert.addButton(withTitle: "同时删除文件")
+            alert.addButton(withTitle: "取消")
+        } else {
+            alert.informativeText = "仅从 DeskIsle 中解绑，不会删除本地源文件。"
+            alert.addButton(withTitle: "移除分区")
+            alert.addButton(withTitle: "取消")
+        }
         alert.alertStyle = .warning
         // 落位到分区所在屏幕（NSAlert 默认弹在主屏，多显示器下会「看不见」）
         let aScreen = panels.first(where: { $0.partitionID == id })?.screen
-        guard runAlert(alert, on: aScreen) == .alertFirstButtonReturn else { return }
+        let response = runAlert(alert, on: aScreen)
+        if type == "invoice" {
+            if response == .alertFirstButtonReturn {
+                removePartition(id, deleteInvoiceFiles: false)
+            } else if response == .alertSecondButtonReturn {
+                removePartition(id, deleteInvoiceFiles: true)
+            }
+            return
+        }
+        guard response == .alertFirstButtonReturn else { return }
         removePartition(id)
     }
 
-    func removePartition(_ id: String) {
+    func removePartition(_ id: String, deleteInvoiceFiles: Bool = false) {
+        if deleteInvoiceFiles, config.str("type", of: id) == "invoice",
+           let path = config.str("folderPath", of: id), !path.isEmpty {
+            try? InvoiceStore.deleteZoneFiles(at: path, appSupport: config.url.deletingLastPathComponent())
+        }
         portalBrowsePaths.removeValue(forKey: id)   // 顺手清掉浏览路径的内存记录
         config.updateUI { raw in
             raw["partitions"] = (raw["partitions"] as? [[String: Any]] ?? []).filter { ($0["id"] as? String) != id }

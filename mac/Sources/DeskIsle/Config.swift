@@ -119,4 +119,9 @@ extension Config {
                    due: $0["due"] as? String)
         }
     }
+
+    func invoices(of id: String) -> [[String: Any]] {
+        guard let p = partition(id), let arr = p["invoices"] as? [[String: Any]] else { return [] }
+        return arr
+    }
 }

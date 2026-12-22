@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -34,7 +34,7 @@
   <ItemGroup>
     <ProjectReference Include="DeskIsle.Core\DeskIsle.Core.csproj" />
     <!-- 这些文件改由 DeskIsle.Core 编译，留在原路径是为了不把移动文件和改行为混在一起。 -->
-    <Compile Remove="Services\LayoutEngine.cs;Services\PartitionMetrics.cs;Services\FileKinds.cs;Services\PortalDirectoryScan.cs;Services\QueryMatcher.cs;Services\PartitionTitle.cs;Services\DeskFont.cs;Services\PartitionHiddenState.cs;Services\FadeState.cs;Services\CollapseAnimationState.cs;Services\PartitionSections.cs;Services\WindowsTheme.cs;Models\PartitionModel.cs;Models\PartitionStyle.cs;Services\PartitionLook.cs;Services\FileMover.cs;Models\LayoutPreset.cs;Models\TodoItem.cs;Services\TodoDue.cs;Services\PasscodeHash.cs;Services\PasscodeState.cs;Services\PasscodeAutoLock.cs;Services\PasscodeSectionState.cs;Models\JsonCompat.cs;Services\FileSelection.cs;Services\FileClipboard.cs;Services\FileUndo.cs;Services\RecycleBinIndex.cs;Services\FileKeyShortcuts.cs;Services\FileDragLaunch.cs;Services\FileSelectionScope.cs;Services\TypeToSelect.cs;Services\MonitorKeys.cs;Services\ScreenSizePresets.cs;Services\ScreenFrameSettler.cs;Services\PhysicalGeometryScale.cs" />
+    <Compile Remove="Services\LayoutEngine.cs;Services\PartitionMetrics.cs;Services\FileKinds.cs;Services\PortalDirectoryScan.cs;Services\QueryMatcher.cs;Services\PartitionTitle.cs;Services\DeskFont.cs;Services\PartitionHiddenState.cs;Services\FadeState.cs;Services\CollapseAnimationState.cs;Services\PartitionSections.cs;Services\WindowsTheme.cs;Models\PartitionModel.cs;Models\PartitionStyle.cs;Services\PartitionLook.cs;Services\FileMover.cs;Models\LayoutPreset.cs;Models\TodoItem.cs;Services\TodoDue.cs;Services\PasscodeHash.cs;Services\PasscodeState.cs;Services\PasscodeAutoLock.cs;Services\PasscodeSectionState.cs;Models\JsonCompat.cs;Services\FileSelection.cs;Services\FileClipboard.cs;Services\FileUndo.cs;Services\RecycleBinIndex.cs;Services\FileKeyShortcuts.cs;Services\FileDragLaunch.cs;Services\FileSelectionScope.cs;Services\TypeToSelect.cs;Services\MonitorKeys.cs;Services\ScreenSizePresets.cs;Services\ScreenFrameSettler.cs;Services\PhysicalGeometryScale.cs;Services\InvoiceFields.cs;Services\InvoiceCatalog.cs;Services\InvoiceStore.cs;Models\InvoiceItem.cs" />
   </ItemGroup>
 
 </Project>

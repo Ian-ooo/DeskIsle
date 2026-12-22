@@ -11,7 +11,7 @@ namespace DeskIsle.Models
         public string Id { get; set; } = Guid.NewGuid().ToString();
 
         [JsonPropertyName("type")]
-        public string Type { get; set; } = "portal"; // portal, notes, todo
+        public string Type { get; set; } = "portal"; // portal, notes, todo, invoice
 
         [JsonPropertyName("title")]
         public string Title { get; set; } = string.Empty;
@@ -113,6 +113,23 @@ namespace DeskIsle.Models
 
         [JsonPropertyName("todoFilterMode")]
         public string TodoFilterMode { get; set; } = "all";
+
+        /// <summary>发票分区自己的目录。创建分区时由应用建立，配置只存路径。</summary>
+        [JsonPropertyName("invoices")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<InvoiceItem>? Invoices { get; set; }
+
+        [JsonPropertyName("invoiceFilter")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? InvoiceFilter { get; set; }
+
+        [JsonPropertyName("invoiceSortBy")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? InvoiceSortBy { get; set; }
+
+        [JsonPropertyName("invoiceSortOrder")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? InvoiceSortOrder { get; set; }
 
         /// <summary>
         /// 分区级外观（背景色 / 不透明度 / 圆角 / 模糊 / 标题色 / 正文色）。

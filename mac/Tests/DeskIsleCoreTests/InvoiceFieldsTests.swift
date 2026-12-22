@@ -1,0 +1,125 @@
+import XCTest
+@testable import DeskIsleCore
+
+final class InvoiceFieldsTests: XCTestCase {
+    func testExtractsVatInvoiceDraft() {
+        let text = """
+        电子发票
+        发票号码 2431200000001280
+        购买方
+        名称：上海星河科技有限公司
+        纳税人识别号 91310000MA1K00000X
+        开票日期 2026年12月08日
+        货物或应税劳务 技术服务费
+        金额 1207.55
+        税额 72.45
+        价税合计（小写）¥1,280.00
+        """
+        let draft = InvoiceFields.extract(from: text)
+        XCTAssertEqual(draft.title, "上海星河科技有限公司")
+        XCTAssertEqual(draft.amount, 1280.00)
+        XCTAssertEqual(draft.date, "2026-12-08")
+    }
+
+    func testDoesNotTakeTaxAsTotal() {
+        let text = """
+        税额 ¥72.45
+        价税合计 ¥1,280.00
+        """
+        XCTAssertEqual(InvoiceFields.extract(from: text).amount, 1280.00)
+    }
+
+    func testEmptyWhenNothingRecognized() {
+        let draft = InvoiceFields.extract(from: "随手拍的一张纸")
+        XCTAssertTrue(draft.isEmpty)
+    }
+
+    func testFullWidthDigits() {
+        let draft = InvoiceFields.extract(from: "开票日期 ２０２６年１２月０８日 价税合计 ¥１２８０．００")
+        XCTAssertEqual(draft.date, "2026-12-08")
+        XCTAssertEqual(draft.amount, 1280.00)
+    }
+}
+
+final class InvoiceCatalogTests: XCTestCase {
+    private func item(id: String, file: String, title: String = "", amount: Double? = nil,
+                      date: String = "", reimbursed: Bool = false, hash: String = "") -> [String: Any] {
+        var d: [String: Any] = [
+            "id": id, "fileName": file, "title": title, "date": date,
+            "reimbursed": reimbursed, "contentHash": hash
+        ]
+        if let amount { d["amount"] = amount }
+        return d
+    }
+
+    func testDisplayTitleFallsBackToFileName() {
+        XCTAssertEqual(InvoiceCatalog.displayTitle(title: "", fileName: "ticket.pdf"), "ticket.pdf")
+        XCTAssertEqual(InvoiceCatalog.displayTitle(title: "星河", fileName: "ticket.pdf"), "星河")
+    }
+
+    func testFilterAndMonthlyTotal() {
+        let items = [
+            item(id: "1", file: "a.pdf", amount: 100, date: "2026-12-08"),
+            item(id: "2", file: "b.pdf", amount: 50, date: "2026-12-09", reimbursed: true),
+            item(id: "3", file: "c.pdf", amount: 20, date: "2026-11-01"),
+            item(id: "4", file: "d.pdf")
+        ]
+        XCTAssertEqual(InvoiceCatalog.visible(items, filter: "unreimbursed", query: "", sortBy: "date", order: "desc").count, 3)
+        XCTAssertEqual(InvoiceCatalog.visible(items, filter: "reimbursed", query: "", sortBy: "date", order: "desc").count, 1)
+
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 22))!
+        XCTAssertEqual(InvoiceCatalog.monthlyUnreimbursedTotal(items, now: now, calendar: cal), 100)
+    }
+
+    func testSortMissingValuesLast() {
+        let items = [
+            item(id: "1", file: "a.pdf"),
+            item(id: "2", file: "b.pdf", amount: 10, date: "2026-12-01"),
+            item(id: "3", file: "c.pdf", amount: 30, date: "2026-12-08")
+        ]
+        let byDate = InvoiceCatalog.sorted(items, by: "date", order: "desc")
+        XCTAssertEqual(byDate.map { $0["id"] as? String }, ["3", "2", "1"])
+        let byAmount = InvoiceCatalog.sorted(items, by: "amount", order: "desc")
+        XCTAssertEqual(byAmount.map { $0["id"] as? String }, ["3", "2", "1"])
+    }
+}
+
+final class InvoiceStoreTests: XCTestCase {
+    func testImportCopiesAndLeavesOriginalThenDetectsDuplicate() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("deskisle-invoice-\(UUID().uuidString)")
+        let support = root.appendingPathComponent("support")
+        let sourceDir = root.appendingPathComponent("src")
+        try FileManager.default.createDirectory(at: sourceDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let source = sourceDir.appendingPathComponent("ticket.pdf")
+        try Data("invoice-bytes".utf8).write(to: source)
+        let zone = try InvoiceStore.createZoneDirectory(appSupport: support, partitionID: "zone-1")
+
+        let first = InvoiceStore.importFile(from: source.path, into: zone, existing: [])
+        guard case let .imported(fileName, hash) = first else {
+            return XCTFail("第一次导入应成功")
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path), "原件应保持不动")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: zone.appendingPathComponent(fileName).path))
+
+        let existing: [[String: Any]] = [["fileName": fileName, "contentHash": hash]]
+        let second = InvoiceStore.importFile(from: source.path, into: zone, existing: existing)
+        guard case .duplicate = second else {
+            return XCTFail("同一内容再次导入应判定为重复")
+        }
+    }
+
+    func testDeleteOnlyTouchesAppInvoiceDirectory() throws {
+        let support = FileManager.default.temporaryDirectory.appendingPathComponent("deskisle-support-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: support) }
+        let zone = try InvoiceStore.createZoneDirectory(appSupport: support, partitionID: "z")
+        try Data("x".utf8).write(to: zone.appendingPathComponent("a.pdf"))
+        XCTAssertTrue(InvoiceStore.isInsideInvoicesRoot(zone.path, appSupport: support))
+        XCTAssertFalse(InvoiceStore.isInsideInvoicesRoot("/tmp/elsewhere", appSupport: support))
+        try InvoiceStore.deleteZoneFiles(at: zone.path, appSupport: support)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: zone.path))
+    }
+}

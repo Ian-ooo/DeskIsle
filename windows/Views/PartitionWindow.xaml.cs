@@ -307,6 +307,12 @@ namespace DeskIsle.Views
                     todo.BindData(Model, () => { _config.Save(); RefreshChrome(); });
                     ContentHost.Content = todo;
                     break;
+                case "invoice":
+                    var invoice = new InvoiceView();
+                    invoice.BindData(Model, () => { _config.Save(); RefreshChrome(); });
+                    ContentHost.Content = invoice;
+                    _entryCountProvider = () => invoice.VisibleCount;
+                    break;
                 default:
                     ContentHost.Content = new System.Windows.Controls.Grid();
                     break;

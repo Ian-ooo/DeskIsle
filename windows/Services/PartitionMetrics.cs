@@ -111,6 +111,17 @@ namespace DeskIsle.Services
             return ListChromeHeight + Math.Max(0, count) * ListRowHeight + ListBottomPadding;
         }
 
+        public const double InvoiceChromeHeight = 78;
+        public const double InvoiceRowHeight = 44;
+        public const double InvoiceEmptyContentHeight = 64;
+
+        public static double InvoiceContentHeight(int count)
+        {
+            int c = Math.Max(0, count);
+            if (c == 0) return InvoiceChromeHeight + InvoiceEmptyContentHeight;
+            return InvoiceChromeHeight + c * InvoiceRowHeight;
+        }
+
         /// <summary>
         /// 用户可填的**任一分区高度**的统一夹取：硬下限 140，上限 = 屏幕可用高 - 60。
         ///

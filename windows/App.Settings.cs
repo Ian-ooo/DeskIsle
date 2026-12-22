@@ -47,6 +47,20 @@ namespace DeskIsle
                 // 记录所属显示器：重启后仍归到这块屏（按屏对齐 / 按屏显隐）
                 model.ScreenId = sid;
 
+                if (model.Type == "invoice")
+                {
+                    try
+                    {
+                        model.FolderPath = InvoiceStore.CreateZoneDirectory(InvoiceStore.AppSupportDirectory(), model.Id);
+                        model.Invoices ??= new System.Collections.Generic.List<InvoiceItem>();
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("无法创建发票目录：" + ex.Message, "新建分区");
+                        return;
+                    }
+                }
+
                 _config.Partitions.Add(model);
                 _config.Save();
 

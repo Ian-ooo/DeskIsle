@@ -74,7 +74,7 @@ namespace DeskIsle.Services
         /// <summary>是否存在 B 快捷操作栏。
         /// portal：面包屑/排序/搜索/新建/刷新；todo：添加输入框 + 筛选栏。notes 没有 B。</summary>
         public static bool HasQuickBar(string? type)
-            => type == "portal" || type == "todo";
+            => type == "portal" || type == "todo" || type == "invoice";
 
         /// <summary>该分区由哪几段组成（用于文档/口径核对，渲染由 PartitionWindow.xaml 分派）。</summary>
         public static string[] Composition(string? type)
@@ -86,6 +86,7 @@ namespace DeskIsle.Services
         {
             if (type == "portal") return PartitionMetrics.ListChromeHeight;
             if (type == "todo") return PartitionMetrics.TodoChromeHeight;
+            if (type == "invoice") return PartitionMetrics.InvoiceChromeHeight;
             return 0;
         }
 

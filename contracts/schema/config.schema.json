@@ -28,7 +28,7 @@
       "required": ["id", "type"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "type": { "enum": ["portal", "notes", "todo"] },
+        "type": { "enum": ["portal", "notes", "todo", "invoice"] },
         "title": { "type": "string" },
         "screenKey": { "type": ["string", "null"] },
         "createdScreenKey": { "type": ["string", "null"] },

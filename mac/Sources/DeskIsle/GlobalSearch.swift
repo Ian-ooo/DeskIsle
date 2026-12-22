@@ -158,6 +158,18 @@ enum GlobalSearch {
                         path: nil, partitionID: id, partitionTitle: title, score: s)
                 }
 
+            case "invoice":
+                let folder = (p["folderPath"] as? String) ?? ""
+                for item in config.invoices(of: id) {
+                    let fileName = (item["fileName"] as? String) ?? ""
+                    let invoiceTitle = InvoiceCatalog.displayTitle(title: item["title"] as? String, fileName: fileName)
+                    guard let s = QueryMatcher.score(query: q, candidate: invoiceTitle)
+                            ?? QueryMatcher.score(query: q, candidate: fileName) else { continue }
+                    let path = folder.isEmpty ? nil : InvoiceStore.storedPath(directory: folder, fileName: fileName)
+                    add(.file, title: invoiceTitle, detail: title, path: path,
+                        partitionID: id, partitionTitle: title, score: s)
+                }
+
             case "notes":
                 let body = config.str("noteContent", of: id) ?? ""
                 let lines = body.components(separatedBy: .newlines)

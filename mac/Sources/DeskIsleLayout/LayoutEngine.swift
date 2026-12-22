@@ -256,6 +256,19 @@ public enum PartitionMetrics {
         return todoChromeHeight + CGFloat(c) * todoRowHeight
     }
 
+    // ── 发票（invoice）度量 ──────────────────────────────────────────
+    // 搜索+导入 28、筛选排序 22、本月合计 18、分隔与留白 10 → chrome 78
+    // 单行：缩略图 32 + 上下 padding 12 = 44
+    public static let invoiceChromeHeight: CGFloat = 78
+    public static let invoiceRowHeight: CGFloat = 44
+    public static let invoiceEmptyContentHeight: CGFloat = 64
+
+    public static func invoiceContentHeight(count: Int) -> CGFloat {
+        let c = max(0, count)
+        if c == 0 { return invoiceChromeHeight + invoiceEmptyContentHeight }
+        return invoiceChromeHeight + CGFloat(c) * invoiceRowHeight
+    }
+
     /// 窗口高度 = 标题栏 + 内容，并夹在 [下限, 屏幕可用高 - 60] 之间。
     ///
     /// - parameter minimumHeight: **用户设置的下限**（全局偏好「分区最小高度」）。

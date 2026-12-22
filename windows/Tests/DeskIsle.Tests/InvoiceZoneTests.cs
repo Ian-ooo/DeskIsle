@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using DeskIsle.Models;
+using DeskIsle.Services;
+using Xunit;
+
+namespace DeskIsle.Tests
+{
+    public class InvoiceZoneTests
+    {
+        [Fact]
+        public void Extract_ReadsVatInvoiceDraft()
+        {
+            const string text = """
+            电子发票
+            发票号码 2431200000001280
+            购买方
+            名称：上海星河科技有限公司
+            纳税人识别号 91310000MA1K00000X
+            开票日期 2026年12月08日
+            货物或应税劳务 技术服务费
+            金额 1207.55
+            税额 72.45
+            价税合计（小写）¥1,280.00
+            """;
+            var draft = InvoiceFields.Extract(text);
+            Assert.Equal("上海星河科技有限公司", draft.Title);
+            Assert.Equal(1280.00, draft.Amount);
+            Assert.Equal("2026-12-08", draft.Date);
+        }
+
+        [Fact]
+        public void Extract_DoesNotTakeTaxAsTotal()
+        {
+            var draft = InvoiceFields.Extract("税额 ¥72.45\n价税合计 ¥1,280.00");
+            Assert.Equal(1280.00, draft.Amount);
+        }
+
+        [Fact]
+        public void Extract_EmptyWhenNothingRecognized()
+        {
+            Assert.True(InvoiceFields.Extract("随手拍的一张纸").IsEmpty);
+        }
+
+        [Fact]
+        public void DisplayTitle_FallsBackToFileName()
+        {
+            Assert.Equal("ticket.pdf", InvoiceCatalog.DisplayTitle("", "ticket.pdf"));
+            Assert.Equal("星河", InvoiceCatalog.DisplayTitle("星河", "ticket.pdf"));
+        }
+
+        [Fact]
+        public void FilterSortAndMonthlyTotal()
+        {
+            var items = new List<InvoiceItem>
+            {
+                new() { Id = "1", FileName = "a.pdf", Amount = 100, Date = "2026-12-08" },
+                new() { Id = "2", FileName = "b.pdf", Amount = 50, Date = "2026-12-09", Reimbursed = true },
+                new() { Id = "3", FileName = "c.pdf", Amount = 20, Date = "2026-11-01" },
+                new() { Id = "4", FileName = "d.pdf" }
+            };
+            Assert.Equal(3, InvoiceCatalog.Visible(items, "unreimbursed", "", "date", "desc").Count);
+            Assert.Single(InvoiceCatalog.Visible(items, "reimbursed", "", "date", "desc"));
+            Assert.Equal(100, InvoiceCatalog.MonthlyUnreimbursedTotal(items, new DateTime(2026, 12, 22)));
+
+            var byDate = InvoiceCatalog.Sorted(items, "date", "desc");
+            Assert.Equal(new[] { "2", "1", "3", "4" }, byDate.ConvertAll(i => i.Id));
+            var byAmount = InvoiceCatalog.Sorted(items, "amount", "desc");
+            Assert.Equal("1", byAmount[0].Id);
+            Assert.Equal("4", byAmount[3].Id);
+        }
+
+        [Fact]
+        public void Import_CopiesOriginalAndDetectsDuplicate()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "deskisle-invoice-" + Guid.NewGuid().ToString("N"));
+            string support = Path.Combine(root, "support");
+            string sourceDir = Path.Combine(root, "src");
+            Directory.CreateDirectory(sourceDir);
+            try
+            {
+                string source = Path.Combine(sourceDir, "ticket.pdf");
+                File.WriteAllText(source, "invoice-bytes");
+                string zone = InvoiceStore.CreateZoneDirectory(support, "zone-1");
+
+                var first = InvoiceStore.ImportFile(source, zone, Array.Empty<InvoiceItem>());
+                Assert.Equal(InvoiceStore.ImportKind.Imported, first.Kind);
+                Assert.True(File.Exists(source));
+                Assert.True(File.Exists(Path.Combine(zone, first.FileName)));
+
+                var existing = new[] { new InvoiceItem { FileName = first.FileName, ContentHash = first.Hash } };
+                var second = InvoiceStore.ImportFile(source, zone, existing);
+                Assert.Equal(InvoiceStore.ImportKind.Duplicate, second.Kind);
+            }
+            finally
+            {
+                try { Directory.Delete(root, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void Delete_OnlyTouchesAppInvoiceDirectory()
+        {
+            string support = Path.Combine(Path.GetTempPath(), "deskisle-support-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string zone = InvoiceStore.CreateZoneDirectory(support, "z");
+                File.WriteAllText(Path.Combine(zone, "a.pdf"), "x");
+                Assert.True(InvoiceStore.IsInsideInvoicesRoot(zone, support));
+                Assert.False(InvoiceStore.IsInsideInvoicesRoot(Path.Combine(Path.GetTempPath(), "elsewhere"), support));
+                InvoiceStore.DeleteZoneFiles(zone, support);
+                Assert.False(Directory.Exists(zone));
+            }
+            finally
+            {
+                try { Directory.Delete(support, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void InvoiceItem_UnknownFieldSurvivesRoundTrip()
+        {
+            const string json = """
+            { "id": "i1", "fileName": "a.pdf", "title": "星河", "futureFlag": true }
+            """;
+            var item = System.Text.Json.JsonSerializer.Deserialize<InvoiceItem>(json)!;
+            Assert.NotNull(item.ExtraData);
+            Assert.True(item.ExtraData!.ContainsKey("futureFlag"));
+            string written = System.Text.Json.JsonSerializer.Serialize(item);
+            using var doc = System.Text.Json.JsonDocument.Parse(written);
+            Assert.True(doc.RootElement.GetProperty("futureFlag").GetBoolean());
+        }
+    }
+}

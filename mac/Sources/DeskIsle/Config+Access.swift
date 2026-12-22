@@ -204,6 +204,8 @@ extension Config {
             return n
         case "todo":
             return todos(of: id).filter { !$0.completed }.count
+        case "invoice":
+            return invoices(of: id).count
         default:
             return nil
         }
@@ -238,6 +240,11 @@ extension Config {
             todoBadgeInfo[id] = info
             todoBadgeAt[id] = now
             return info
+        case "invoice":
+            if let count = badgeCount(of: id) {
+                return BadgeInfo(text: "\(count)", isAllDone: false)
+            }
+            return nil
         default:
             return nil
         }
