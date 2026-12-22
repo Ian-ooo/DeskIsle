@@ -100,13 +100,13 @@ public enum InvoiceFields {
         return s
     }
 
-    static func parseAmount(_ raw: String) -> Double? {
+    public static func parseAmount(_ raw: String) -> Double? {
         let cleaned = raw.replacingOccurrences(of: ",", with: "")
         guard let v = Double(cleaned), v >= 0, v < 1_000_000_000 else { return nil }
         return (v * 100).rounded() / 100
     }
 
-    static func parseDate(_ raw: String) -> String? {
+    public static func parseDate(_ raw: String) -> String? {
         let compact = raw.replacingOccurrences(of: " ", with: "")
         let patterns = [
             #"([0-9]{4})年([0-9]{1,2})月([0-9]{1,2})日"#,
