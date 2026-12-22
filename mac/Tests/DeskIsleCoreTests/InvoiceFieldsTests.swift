@@ -39,6 +39,29 @@ final class InvoiceFieldsTests: XCTestCase {
         XCTAssertEqual(draft.date, "2026-12-08")
         XCTAssertEqual(draft.amount, 1280.00)
     }
+
+    func testAmountWithoutThousandsSeparator() {
+        let draft = InvoiceFields.extract(from: "价税合计（大写）\n（小写） ¥2703.00")
+        XCTAssertEqual(draft.amount, 2703.00)
+    }
+
+    func testTitleWhenBuyerLabelIsSplitByOCR() {
+        let text = """
+        购
+        买
+        名称：泰和泰（北京）律师事务所
+        方
+        销售方
+        名称：唯品会（简阳）电子商务有限公司
+        开票日期：
+        2026年12月21日
+        （小写） ¥2703.00
+        """
+        let draft = InvoiceFields.extract(from: text)
+        XCTAssertEqual(draft.title, "泰和泰（北京）律师事务所")
+        XCTAssertEqual(draft.amount, 2703.00)
+        XCTAssertEqual(draft.date, "2026-12-21")
+    }
 }
 
 final class InvoiceCatalogTests: XCTestCase {

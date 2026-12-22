@@ -44,6 +44,33 @@ namespace DeskIsle.Tests
         }
 
         [Fact]
+        public void Extract_AmountWithoutThousandsSeparator()
+        {
+            var draft = InvoiceFields.Extract("价税合计（大写）\n（小写） ¥2703.00");
+            Assert.Equal(2703.00, draft.Amount);
+        }
+
+        [Fact]
+        public void Extract_TitleWhenBuyerLabelIsSplitByOCR()
+        {
+            const string text = """
+            购
+            买
+            名称：泰和泰（北京）律师事务所
+            方
+            销售方
+            名称：唯品会（简阳）电子商务有限公司
+            开票日期：
+            2026年12月21日
+            （小写） ¥2703.00
+            """;
+            var draft = InvoiceFields.Extract(text);
+            Assert.Equal("泰和泰（北京）律师事务所", draft.Title);
+            Assert.Equal(2703.00, draft.Amount);
+            Assert.Equal("2026-12-21", draft.Date);
+        }
+
+        [Fact]
         public void DisplayTitle_FallsBackToFileName()
         {
             Assert.Equal("ticket.pdf", InvoiceCatalog.DisplayTitle("", "ticket.pdf"));
