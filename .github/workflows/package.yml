@@ -13,7 +13,7 @@ jobs:
       # 通用二进制：Apple 芯片与 Intel 都能打开。
       DESKISLE_TRIPLES: arm64-apple-macosx13.0 x86_64-apple-macosx13.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: 测试并打包
         working-directory: mac
@@ -23,7 +23,7 @@ jobs:
         # 两端产物统一放仓库根 dist/。ditto 保留签名和资源叉；普通 zip 会把 .app 签坏。
         run: ditto -c -k --keepParent dist/DeskIsle.app dist/DeskIsle-macos.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: DeskIsle-macos
           path: dist/DeskIsle-macos.zip
@@ -33,9 +33,9 @@ jobs:
     name: Windows x64
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
 
@@ -50,7 +50,7 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path dist/DeskIsle -DestinationPath dist/DeskIsle-windows-x64.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: DeskIsle-windows-x64
           path: dist/DeskIsle-windows-x64.zip

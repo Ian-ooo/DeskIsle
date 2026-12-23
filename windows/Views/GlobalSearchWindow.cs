@@ -461,7 +461,7 @@ namespace DeskIsle.Views
                         PartitionTitle = partTitle,
                         Title = title,
                         Subtitle = partTitle,
-                        Path = path,
+                        Path = path ?? "",
                         Score = score.Value
                     });
                 }
