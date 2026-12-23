@@ -38,12 +38,11 @@ extension AppDelegate {
         p.level = .modalPanel
         // 任何弹窗都要能跨 Space 出现，否则会「窗口存在但不可见」（落在别的屏的非当前 Space）
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.center()
-        // center() 只会落在「当前主屏」，若目标屏不是主屏需手动平移
-        if let main = NSScreen.main, main != target {
-            p.setFrameOrigin(NSPoint(x: p.frame.origin.x + (target.frame.midX - main.frame.midX),
-                                     y: p.frame.origin.y + (target.frame.midY - main.frame.midY)))
-        }
+        // 设置面板只出现在主屏。center() 会跟着焦点屏走，这里按主屏可视区自己摆。
+        let home = primaryScreen()
+        _ = target
+        let vf = home.visibleFrame
+        p.setFrameOrigin(NSPoint(x: vf.midX - w / 2, y: vf.midY - h / 2))
         settingsPanel?.close()
         settingsPanel = p
         // 面板可能被红叉 / ⌘W 直接关掉 —— 那条路不走 SwiftUI 的 onClose，
@@ -138,7 +137,17 @@ extension AppDelegate {
         let newTitle = icon + String(body.prefix(10))
 
         let oldFolder = config.str("folderPath", of: id) ?? ""
-        let folderChanged = (folderPath != nil) && (folderPath != oldFolder)
+        var resolvedFolder = folderPath
+        if type == "invoice", let p = folderPath, !p.isEmpty,
+           InvoiceStore.standardizedPath(p) != InvoiceStore.standardizedPath(oldFolder) {
+            do {
+                resolvedFolder = try relocateInvoiceFolder(id, from: oldFolder, to: p)
+            } catch {
+                Toast.shared.show("无法更换归档位置", detail: error.localizedDescription, icon: "exclamationmark.triangle.fill")
+                return
+            }
+        }
+        let folderChanged = (resolvedFolder != nil) && (resolvedFolder != oldFolder)
 
         // 尺寸：面板总是把当前值一起带回来，只有真变了才动窗口 ——
         // 否则每次改个标题都会 setSize 一次（视觉上会闪一下，也会多写一次配置）。
@@ -160,6 +169,9 @@ extension AppDelegate {
             }
             if let h = newHeight { parts[i]["height"] = h }
             if let p = folderPath, !p.isEmpty, type == "portal" {
+                parts[i]["folderPath"] = p
+            }
+            if type == "invoice", let p = resolvedFolder, !p.isEmpty {
                 parts[i]["folderPath"] = p
             }
             if type == "portal" {
@@ -353,7 +365,7 @@ extension AppDelegate {
         saveSoon(0.2)
     }
 
-    /// 折叠 / 展开：只改窗口高度（44 ↔ 原高度），内容不搬家。
+    /// 折叠 / 展开：只改窗口高度（40 ↔ 原高度），内容不搬家。
     func toggleCollapse(_ id: String) {
         // 折叠会改几何，属于「锁定时不允许做任何改变」的核心一条
         if blockedByLock(id, action: config.bool("isCollapsed", of: id) ? "展开" : "折叠") { return }
@@ -637,10 +649,15 @@ extension AppDelegate {
             defaultTitle = "✅ 今日待办清单"
             part["todos"] = [[String: Any]]()
         case "invoice":
-            defaultTitle = "🧾 本月发票"
-            let dir = (try? InvoiceStore.createZoneDirectory(
-                appSupport: config.url.deletingLastPathComponent(), partitionID: id))
-            part["folderPath"] = dir?.path ?? ""
+            defaultTitle = "🧾 发票归档"
+            if let chosen = folderPath, !chosen.isEmpty {
+                let dir = (try? InvoiceStore.ensureDirectory(at: chosen))
+                part["folderPath"] = dir?.path ?? chosen
+            } else {
+                let dir = (try? InvoiceStore.createZoneDirectory(
+                    appSupport: config.url.deletingLastPathComponent(), partitionID: id))
+                part["folderPath"] = dir?.path ?? ""
+            }
             part["invoices"] = [[String: Any]]()
             part["invoiceFilter"] = "all"
             part["invoiceSortBy"] = "date"
@@ -741,7 +758,10 @@ extension AppDelegate {
         let type = config.str("type", of: id) ?? ""
         alert.messageText = "移除分区「\(title)」？"
         if type == "invoice" {
-            alert.informativeText = "可以只移除分区并保留已导入的发票文件，也可以连同该分区目录里的文件一起删除。导入前的原件不会被改动。"
+            let folder = config.str("folderPath", of: id) ?? ""
+            alert.informativeText = folder.isEmpty
+                ? "可以只移除分区并保留已归档的发票文件，也可以连同该分区目录里的文件一起删除。"
+                : "可以只移除分区并保留已归档的发票文件，也可以连同该分区目录里的文件一起删除。\n归档位置：\(folder)"
             alert.addButton(withTitle: "只移除分区")
             alert.addButton(withTitle: "同时删除文件")
             alert.addButton(withTitle: "取消")
@@ -756,7 +776,18 @@ extension AppDelegate {
         let response = runAlert(alert, on: aScreen)
         if type == "invoice" {
             if response == .alertFirstButtonReturn {
+                let folder = config.str("folderPath", of: id) ?? ""
                 removePartition(id, deleteInvoiceFiles: false)
+                if !folder.isEmpty {
+                    let kept = NSAlert()
+                    kept.messageText = "发票文件已保留"
+                    kept.informativeText = "归档位置：\(folder)"
+                    kept.addButton(withTitle: "打开")
+                    kept.addButton(withTitle: "好")
+                    if runAlert(kept, on: aScreen) == .alertFirstButtonReturn {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder)])
+                    }
+                }
             } else if response == .alertSecondButtonReturn {
                 removePartition(id, deleteInvoiceFiles: true)
             }
@@ -769,7 +800,8 @@ extension AppDelegate {
     func removePartition(_ id: String, deleteInvoiceFiles: Bool = false) {
         if deleteInvoiceFiles, config.str("type", of: id) == "invoice",
            let path = config.str("folderPath", of: id), !path.isEmpty {
-            try? InvoiceStore.deleteZoneFiles(at: path, appSupport: config.url.deletingLastPathComponent())
+            let names = config.invoices(of: id).compactMap { $0["fileName"] as? String }
+            try? InvoiceStore.deleteZoneFiles(at: path, appSupport: config.url.deletingLastPathComponent(), fileNames: names)
         }
         portalBrowsePaths.removeValue(forKey: id)   // 顺手清掉浏览路径的内存记录
         config.updateUI { raw in

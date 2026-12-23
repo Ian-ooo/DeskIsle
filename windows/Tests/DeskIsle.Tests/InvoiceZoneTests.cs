@@ -135,7 +135,7 @@ namespace DeskIsle.Tests
         }
 
         [Fact]
-        public void Import_CopiesOriginalAndDetectsDuplicate()
+        public void Import_MovesOriginalAndDetectsDuplicate()
         {
             string root = Path.Combine(Path.GetTempPath(), "deskisle-invoice-" + Guid.NewGuid().ToString("N"));
             string support = Path.Combine(root, "support");
@@ -149,12 +149,15 @@ namespace DeskIsle.Tests
 
                 var first = InvoiceStore.ImportFile(source, zone, Array.Empty<InvoiceItem>());
                 Assert.Equal(InvoiceStore.ImportKind.Imported, first.Kind);
-                Assert.True(File.Exists(source));
+                Assert.False(File.Exists(source));
                 Assert.True(File.Exists(Path.Combine(zone, first.FileName)));
 
+                string again = Path.Combine(sourceDir, "ticket-again.pdf");
+                File.WriteAllText(again, "invoice-bytes");
                 var existing = new[] { new InvoiceItem { FileName = first.FileName, ContentHash = first.Hash } };
-                var second = InvoiceStore.ImportFile(source, zone, existing);
+                var second = InvoiceStore.ImportFile(again, zone, existing);
                 Assert.Equal(InvoiceStore.ImportKind.Duplicate, second.Kind);
+                Assert.True(File.Exists(again));
             }
             finally
             {
@@ -178,6 +181,49 @@ namespace DeskIsle.Tests
             finally
             {
                 try { Directory.Delete(support, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void Delete_CustomFolderKeepsUnrelatedFiles()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "deskisle-custom-" + Guid.NewGuid().ToString("N"));
+            string support = Path.Combine(root, "support");
+            string custom = Path.Combine(root, "user-invoices");
+            Directory.CreateDirectory(custom);
+            try
+            {
+                File.WriteAllText(Path.Combine(custom, "notes.txt"), "keep");
+                File.WriteAllText(Path.Combine(custom, "a.pdf"), "invoice");
+                InvoiceStore.DeleteZoneFiles(custom, support, new[] { "a.pdf" });
+                Assert.True(File.Exists(Path.Combine(custom, "notes.txt")));
+                Assert.False(File.Exists(Path.Combine(custom, "a.pdf")));
+                Assert.True(Directory.Exists(custom));
+            }
+            finally
+            {
+                try { Directory.Delete(root, true); } catch { }
+            }
+        }
+
+        [Fact]
+        public void Relocate_MovesListedFiles()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "deskisle-move-" + Guid.NewGuid().ToString("N"));
+            string from = Path.Combine(root, "from");
+            string to = Path.Combine(root, "to");
+            Directory.CreateDirectory(from);
+            try
+            {
+                File.WriteAllText(Path.Combine(from, "a.pdf"), "invoice");
+                var mapping = InvoiceStore.RelocateFiles(from, to, new[] { "a.pdf" });
+                Assert.Equal("a.pdf", mapping["a.pdf"]);
+                Assert.False(File.Exists(Path.Combine(from, "a.pdf")));
+                Assert.True(File.Exists(Path.Combine(to, "a.pdf")));
+            }
+            finally
+            {
+                try { Directory.Delete(root, true); } catch { }
             }
         }
 

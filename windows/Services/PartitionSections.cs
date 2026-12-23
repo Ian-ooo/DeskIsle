@@ -37,7 +37,7 @@ namespace DeskIsle.Services
     ///      中间态：底边跟着裁切位置平滑下移，圆角一路跟随，不会先方后圆。
     ///
     /// 展开/收缩动效因此只有一条：窗口 Height 按 <see cref="PeekProgress"/> 曲线在
-    /// <see cref="HeaderHeight"/>（44）↔ 展开态总高度之间变化。WPF 侧内容零布局动画，
+    /// <see cref="HeaderHeight"/>（40）↔ 展开态总高度之间变化。WPF 侧内容零布局动画，
     /// B+C 只被 <c>RevealWindow</c> 的圆角 Clip 逐帧揭示。
     ///
     /// ⚠️ Windows 特有的几何内缩：根 Grid 有 Margin=5、CardBorder 有 BorderThickness=1，
@@ -52,8 +52,8 @@ namespace DeskIsle.Services
         /// <summary>窗口高度 → 卡片内部高度的内缩：根 Grid.Margin 5×2 + CardBorder.BorderThickness 1×2。</summary>
         public const double CardInset = 12;
 
-        /// <summary>A 行在 SectionsRoot 内的固定高度（XAML RowDefinition Height="38"）。</summary>
-        public const double HeaderRowHeight = 38;
+        /// <summary>A 行在 SectionsRoot 内的固定高度（XAML RowDefinition Height="34"）。</summary>
+        public const double HeaderRowHeight = 34;
 
         /// <summary>A 与 B/C 之间的分隔线厚度（叠在 B+C 顶部，不占独立行）。</summary>
         public const double DividerHeight = 1;
@@ -72,21 +72,22 @@ namespace DeskIsle.Services
         public const double GateTopInset = 12;
 
         /// <summary>是否存在 B 快捷操作栏。
-        /// portal：面包屑/排序/搜索/新建/刷新；todo：添加输入框 + 筛选栏。notes 没有 B。</summary>
+        /// portal：面包屑/排序/搜索/新建/刷新；todo：添加输入框 + 筛选栏；notes：字数统计与导出。</summary>
         public static bool HasQuickBar(string? type)
-            => type == "portal" || type == "todo" || type == "invoice";
+            => type == "portal" || type == "todo" || type == "invoice" || type == "notes";
 
         /// <summary>该分区由哪几段组成（用于文档/口径核对，渲染由 PartitionWindow.xaml 分派）。</summary>
         public static string[] Composition(string? type)
             => HasQuickBar(type) ? new[] { "A", "B", "C" } : new[] { "A", "C" };
 
-        /// <summary>B 快捷操作栏在内容视图内的固定高度（notes 为 0）。
+        /// <summary>B 快捷操作栏在内容视图内的固定高度。
         /// 与 <see cref="PartitionMetrics"/> 的 Chrome 常量同源，仅用于口径核对/度量。</summary>
         public static double QuickBarHeight(string? type)
         {
             if (type == "portal") return PartitionMetrics.ListChromeHeight;
             if (type == "todo") return PartitionMetrics.TodoChromeHeight;
             if (type == "invoice") return PartitionMetrics.InvoiceChromeHeight;
+            if (type == "notes") return 20;
             return 0;
         }
 

@@ -9,27 +9,50 @@ import DeskIsleLayout
 extension AppDelegate {
     // MARK: - 多显示器
 
-    /// 参考屏幕：第一个分区所在的屏幕，否则主屏。
-    /// 单显示器环境下永远等于主屏；多显示器下分区跟随其所在屏幕。
-    func referenceScreen() -> NSScreen {
-        if let s = panels.first?.screen { return s }
-        // 多显示器下 NSScreen.main 会随按键焦点漂移，导致分区每次启动
-        // 随机落到另一个屏；优先取「光标所在屏幕」（用户正在看的屏）。
-        if let s = screenUnderCursor() { return s }
-        return NSScreen.main ?? NSScreen.screens.first!
+    /// 主屏：菜单栏所在的那块。`NSScreen.main` 会跟着焦点跑，不能用它。
+    func primaryScreen() -> NSScreen {
+        let id = CGMainDisplayID()
+        return NSScreen.screens.first { $0.displayID == id }
+            ?? NSScreen.main
+            ?? NSScreen.screens.first!
     }
 
-    /// 光标当前所在的屏幕 —— 交互发生的屏。
-    /// 多显示器下「点击显示器 A 却在 B 弹出面板」的根因就是没用它：
-    /// 任何用户触发的弹窗/新建/显隐都必须以这个屏为准。
+    /// 界面只放在主屏上。分区、顶栏、设置和搜索都不上副屏。
+    func referenceScreen() -> NSScreen { primaryScreen() }
+
+    /// 光标当前所在的屏幕。菜单弹出位置仍用它；窗口落位不用。
     func screenUnderCursor() -> NSScreen? {
         let mouse = NSEvent.mouseLocation
         return NSScreen.screens.first { $0.frame.contains(mouse) }
     }
 
-    /// 交互目标屏：优先光标所在屏，取不到时退回参考屏。
-    func activeScreen() -> NSScreen {
-        screenUnderCursor() ?? referenceScreen()
+    /// 交互目标屏。窗口、对齐、显隐、新建都落在主屏。
+    func activeScreen() -> NSScreen { primaryScreen() }
+
+    /// 把每个分区的归属改到主屏。坐标仍是屏幕相对值，窗口随后按主屏摆。
+    /// 已经在主屏上的不改。返回是否写过配置。
+    @discardableResult
+    func claimPrimaryOwnership() -> Bool {
+        let primary = primaryScreen()
+        let key = ScreenIdentity.stableKey(forDisplayID: primary.displayID)
+        let sid = Int(primary.displayID)
+        var changed = false
+        config.updateQuiet { raw in
+            guard var parts = raw["partitions"] as? [[String: Any]] else { return }
+            for i in parts.indices {
+                let curKey = parts[i]["screenKey"] as? String
+                let created = parts[i]["createdScreenKey"] as? String
+                let curSid = parts[i]["screenId"] as? Int
+                if curKey == key, created == key, curSid == sid { continue }
+                parts[i]["screenKey"] = key
+                parts[i]["screenId"] = sid
+                parts[i]["createdScreenKey"] = key
+                changed = true
+            }
+            if changed { raw["partitions"] = parts }
+        }
+        if changed { saveSoon(0.2) }
+        return changed
     }
 
     /// 归属于指定显示器的分区。
@@ -299,7 +322,7 @@ extension AppDelegate {
         }
         NSAnimationContext.endGrouping()
         isProgrammaticMove = false
-        // 顶栏同样按新档位重建（每屏一个），与分区同帧更新，避免顶栏晚 0.5s 跳变。
+        // 顶栏按新档位重建（只在主屏），与分区同帧更新，避免顶栏晚 0.5s 跳变。
         rebuildTopBars()
         for (_, tb) in topBars { tb.orderFrontRegardless() }
         refreshHitTest()
@@ -390,13 +413,9 @@ extension AppDelegate {
         isProgrammaticMove = false
     }
 
-    /// 分区归属屏（稳定键优先）。找不到在线屏时返回 nil（寄放中）。
-    func homeScreen(forPartition id: String) -> NSScreen? {
-        if let key = config.screenKey(of: id) {
-            return ScreenIdentity.screen(forKey: key)
-        }
-        if let sid = config.screenId(of: id) { return screen(id: sid) }
-        return panels.first(where: { $0.partitionID == id })?.screen
+    /// 分区只住在主屏。
+    func homeScreen(forPartition _: String) -> NSScreen? {
+        primaryScreen()
     }
 
     /// 新屏刚出现时，若多名分区的 `screenKey` 一起落到新屏且与 `createdScreenKey` 不符，
@@ -668,32 +687,16 @@ extension AppDelegate {
     /// 一次布局里把所有分区按（可能刚换算过的）配置几何落地；批内 duration=0，已对齐则跳过。
     @discardableResult
     func placeAllPartitionsOnce(reason: String) -> Int {
+        claimPrimaryOwnership()
+        let home = primaryScreen()
         isProgrammaticMove = true
         var n = 0
         NSAnimationContext.beginGrouping()
         NSAnimationContext.current.duration = 0
         for panel in panels {
             let pid = panel.partitionID
-            guard let key = config.screenKey(of: pid) else { continue }
-            if let home = ScreenIdentity.screen(forKey: key) {
-                orphanedPartitions.remove(pid)
-                if reassertStoredFrame(panel, on: home) { n += 1 }
-            } else {
-                orphanedPartitions.insert(pid)
-                let cur = panel.screen ?? self.referenceScreen()
-                let w = CGFloat(config.num("width", of: pid))
-                let collapsed = config.bool("isCollapsed", of: pid)
-                let displayH: CGFloat = collapsed
-                    ? PartitionMetrics.headerHeight
-                    : CGFloat(config.num("height", of: pid))
-                var f = panel.frame
-                f.size = NSSize(width: w, height: displayH)
-                let placed = placePreservingSize(f, on: cur)
-                if !framesNearlyEqual(panel.frame, placed) {
-                    panel.applyFramePreservingIntent(placed)
-                    n += 1
-                }
-            }
+            orphanedPartitions.remove(pid)
+            if reassertStoredFrame(panel, on: home) { n += 1 }
         }
         NSAnimationContext.endGrouping()
         isProgrammaticMove = false

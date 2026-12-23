@@ -8,11 +8,11 @@ namespace DeskIsle.Services
     ///
     /// ⚠️ 为什么需要它：WPF 里 <c>BeginAnimation(dp, null)</c> 移除正在跑的动画时
     /// **不会**触发 <c>Timeline.Completed</c>。而折叠动画一旦被悬停预览打断
-    /// （<c>BeginHoverPeek</c> 必须先掐掉残留时钟，否则动画每帧把刚撑开的高度拉回 44），
+    /// （<c>BeginHoverPeek</c> 必须先掐掉残留时钟，否则动画每帧把刚撑开的高度拉回 40），
     /// 旧实现里只在 Completed 里复位的 <c>_isCollapseAnimating</c> 会永久卡在 true：
     /// · <c>SizeChanged</c> 不再把用户拖出的尺寸写回配置（重启即丢）
     /// · <c>LocationChanged</c> 的边缘磁吸被永久跳过
-    /// · <c>MinHeight</c> 停在标题栏高度 44
+    /// · <c>MinHeight</c> 停在标题栏高度 40
     ///
     /// 所以凡是要移除 Height 动画的入口都必须走 <see cref="Cancel"/>，
     /// 它返回「是否确实掐断了一段进行中的动画、其 Completed 不会再来」，

@@ -77,13 +77,14 @@ extension AppDelegate {
         layoutPresetMenu = presetMenu
         menu.addItem(presetRoot)
 
-        // 5. 显示顶部导航栏（视图型：点击不收起菜单；**只切换光标所在屏**的顶栏）
+        // 5. 显示顶部导航栏（视图型：点击不收起菜单；只切换主屏，副屏没有顶栏）
+        let primaryID = CGMainDisplayID()
         let topBarView = ToggleMenuItemView(
             title: "显示顶部导航栏",
-            isOn: config.showTopBar(forScreen: activeScreen().displayID)
+            isOn: config.showTopBar(forScreen: primaryID)
         ) { [weak self] in
             guard let self else { return }
-            let sid = self.activeScreen().displayID
+            let sid = CGMainDisplayID()
             self.setTopBarVisible(!self.config.showTopBar(forScreen: sid), onScreenID: sid)
             self.syncStickyViews()
         }
@@ -164,7 +165,7 @@ extension AppDelegate {
         hidePartitionView?.isOn = !config.isScreenHidden(sid)
         lockView?.isOn = config.isScreenLocked(sid)
         for (mode, v) in alignViews { v.isOn = (config.alignMode(forScreen: sid) == mode) }
-        topBarView?.isOn = config.showTopBar(forScreen: sid)
+        topBarView?.isOn = config.showTopBar(forScreen: CGMainDisplayID())
     }
 
     /// 菜单打开前同步勾选态（NSMenuDelegate），并按当前屏重建「布局预设」子菜单。
@@ -287,10 +288,11 @@ extension AppDelegate {
         refreshHitTest()
     }
 
-    /// 显示 / 隐藏**指定显示器**的顶部导航栏（默认 = 光标所在屏）。
-    /// 每屏的顶栏独立存在或销毁，其他显示器的顶栏不受影响。
+    /// 显示 / 隐藏主屏顶部导航栏。传入的屏幕不是主屏时直接忽略。
     func setTopBarVisible(_ visible: Bool, onScreenID sid: CGDirectDisplayID? = nil) {
-        let scr = resolvedScreen(sid)
+        let primaryID = CGMainDisplayID()
+        if let sid, sid != primaryID { return }
+        guard let scr = screen(id: primaryID) else { return }
         let target = scr.displayID
         // ⚠️ 新旧边距必须在改配置的前后分别取 —— 差值就是分区该平移的量：
         //   隐藏 = (顶部边界+16) - 100 < 0，上移；显示 = 100 - (顶部边界+16) > 0，下移。
@@ -315,7 +317,7 @@ extension AppDelegate {
     }
 
     /// 顶栏显隐时把**目标屏的全部分区**沿 y 平移 `delta`，使用 `LayoutEngine.topBarShift`
-    /// 夹进新边距下的可用带（与 Windows 同源）。折叠分区按实际显示高 44 夹取。
+    /// 夹进新边距下的可用带（与 Windows 同源）。折叠分区按实际显示高 40 夹取。
     func shiftPartitions(on screen: NSScreen, yDelta delta: CGFloat) {
         guard delta != 0 else { return }
         let band = visibleBand(on: screen)
@@ -446,7 +448,7 @@ extension AppDelegate {
             let nx = config.num("x", of: id); let ny = config.num("y", of: id)
             let nw = config.num("width", of: id); let nh = config.num("height", of: id)
             let collapsed = config.bool("isCollapsed", of: id)
-            // 折叠分区：窗口实际高 44（标题栏），定位用 44 保证左边/顶部正确；
+            // 折叠分区：窗口实际高 40（标题栏），定位用 40 保证左边/顶部正确；
             // 布局占位（上面 curY 累加）仍用展开高度，下方分区以「展开后底部」为基准。
             let displayH: CGFloat = collapsed ? PartitionMetrics.headerHeight : CGFloat(nh)
             let targetOrigin = nativeOrigin(screen, x: CGFloat(nx), y: CGFloat(ny), h: displayH)

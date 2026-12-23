@@ -30,7 +30,7 @@ namespace DeskIsle.Views
             if (CoveredByFrontPartition()) return;
 
             // ⚠️ 用户「折叠后立刻把鼠标放上来」时，上一段 280ms 高度动画可能还挂在
-            // HeightProperty 上：动画优先级高于本地值，会把刚撑开的高度每帧拉回 44。
+            // HeightProperty 上：动画优先级高于本地值，会把刚撑开的高度每帧拉回 40。
             // AnimateHeightTo 内含统一掐断入口（状态机复位 + 钉住当前中间高度），
             // 新动画从当前可见高度平滑接续，不会「闪一下就没」。
             _springLoadHeaderTimer?.Stop();

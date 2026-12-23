@@ -102,11 +102,12 @@ namespace DeskIsle.Views
                 BeginAnimation(TopProperty, null);
                 Left = left;
                 Top = top;
-                Model.X = left;
-                Model.Y = top;
-                var sid = MonitorService.DeviceIdOf(CurrentScreen);
-                if (Model.ScreenId != sid) Model.ScreenId = sid;
-                Model.ScreenKey = MonitorService.StableKeyOf(CurrentScreen);
+                MonitorService.ClampToPrimary(this);
+                Model.X = Left;
+                Model.Y = Top;
+                var primary = MonitorService.PrimaryScreen();
+                Model.ScreenId = MonitorService.DeviceIdOf(primary);
+                Model.ScreenKey = MonitorService.StableKeyOf(primary);
             }
             finally
             {

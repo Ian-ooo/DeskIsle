@@ -111,8 +111,8 @@ final class Toast {
     }
 
     private func origin(for size: NSSize, anchor: NSRect?, screen: NSScreen?) -> NSPoint {
-        let scr = screen
-            ?? anchor.flatMap { a in NSScreen.screens.first { $0.frame.intersects(a) } }
+        let scr = NSScreen.screens.first { $0.displayID == CGMainDisplayID() }
+            ?? screen
             ?? NSScreen.main
             ?? NSScreen.screens.first
         let visible = scr?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)

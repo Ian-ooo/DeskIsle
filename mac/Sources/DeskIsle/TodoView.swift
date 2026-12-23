@@ -19,38 +19,45 @@ struct TodoView: View {
         config.bool("isCompletedExpanded", of: id)
     }
     private var filterMode: String {
-        config.str("todoFilterMode", of: id) ?? "all"
+        let mode = config.str("todoFilterMode", of: id) ?? "all"
+        return (mode == "high" || mode == "today") ? "all" : mode
     }
 
     private var filteredUncompleted: [TodoVM] {
-        switch filterMode {
-        case "high": return uncompletedTodos.filter { $0.priority == "high" }
-        case "today": return uncompletedTodos.filter { TodoDue.isAttention($0.due) }
-        default: return uncompletedTodos
-        }
+        filterMode == "completed" ? [] : uncompletedTodos
     }
 
     private var filteredCompleted: [TodoVM] {
-        switch filterMode {
-        case "active", "today": return []
-        case "high": return completedTodos.filter { $0.priority == "high" }
-        default: return completedTodos
-        }
+        filterMode == "active" ? [] : completedTodos
     }
 
     var body: some View {
         VStack(spacing: 0) {
             // 添加待办输入框固定在顶部（所有待办列表之上）
-            HStack(spacing: 6) {
-                Image(systemName: "plus").font(.system(size: 10)).foregroundStyle(.tertiary)
+            HStack(spacing: PartitionFieldStyle.spacing) {
+                Image(systemName: "plus")
+                    .font(.system(size: PartitionFieldStyle.iconSize))
+                    .foregroundStyle(.tertiary)
                 TextField("添加待办，回车确认", text: $draft)
                     .textFieldStyle(.plain)
                     .noFocusRing()
-                    .font(.system(size: 12))
+                    .font(.system(size: PartitionFieldStyle.fontSize))
                     .onSubmit {
                         AppDelegate.shared?.addTodo(id, text: draft)
                         draft = ""
                     }
+            }
+            .padding(.horizontal, PartitionFieldStyle.horizontalPadding)
+            .frame(height: PartitionMetrics.chromeRowHeight)
+
+            Divider().opacity(0.5)
+
+            // 筛选视图（全部 / 未完成 / 已完成）
+            HStack(spacing: 4) {
+                todoFilterButton("全部", mode: "all")
+                todoFilterButton("未完成", mode: "active")
+                todoFilterButton("已完成", mode: "completed")
+                Spacer()
                 if hasCompleted {
                     Button {
                         AppDelegate.shared?.clearCompletedTodos(id)
@@ -63,21 +70,11 @@ struct TodoView: View {
                     .help("清除已完成待办")
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-
-            // 筛选视图（全部 / 未完成 / 高优 / 今天）
-            HStack(spacing: 4) {
-                todoFilterButton("全部", mode: "all")
-                todoFilterButton("未完成", mode: "active")
-                todoFilterButton("高优", mode: "high")
-                todoFilterButton("今天", mode: "today")
-                Spacer()
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 8)
+            .frame(height: PartitionMetrics.chromeRowHeight)
 
             Divider().opacity(0.5)
+            Color.clear.frame(height: PartitionMetrics.chromeSecondRowGap)
             if filteredUncompleted.isEmpty && filteredCompleted.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "checklist").font(.system(size: 24)).foregroundStyle(.secondary)
@@ -86,10 +83,12 @@ struct TodoView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 0) {
                         ForEach(filteredUncompleted) { TodoRow(partitionId: id, todo: $0) }
 
-                        if !filteredCompleted.isEmpty {
+                        if filterMode == "completed" {
+                            ForEach(filteredCompleted) { TodoRow(partitionId: id, todo: $0) }
+                        } else if !filteredCompleted.isEmpty {
                             Button {
                                 withAnimation(.easeInOut(duration: 0.16)) {
                                     let next = !isCompletedExpanded
@@ -105,7 +104,7 @@ struct TodoView: View {
                                 }
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 12)
-                                .padding(.vertical, 5)
+                                .frame(height: PartitionMetrics.todoCompletedHeaderHeight)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -115,7 +114,6 @@ struct TodoView: View {
                             }
                         }
                     }
-                    .padding(.vertical, 4)
                 }
                 .contextMenu {
                     if hasCompleted {
@@ -126,6 +124,7 @@ struct TodoView: View {
                 }
             }
         }
+        .padding(.bottom, PartitionMetrics.contentInset)
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             addTodosFromFiles(providers)
             return true
@@ -179,7 +178,7 @@ private enum TodoCaretIndex {
     static func index(in text: String, at point: CGPoint, width: CGFloat) -> Int {
         let ns = text as NSString
         if ns.length == 0 { return 0 }
-        let font = NSFont.systemFont(ofSize: 13)
+        let font = NSFont.systemFont(ofSize: 12)
         let storage = NSTextStorage(string: text, attributes: [.font: font])
         let manager = NSLayoutManager()
         let container = NSTextContainer(size: NSSize(width: max(width, 1), height: 10_000))
@@ -254,7 +253,7 @@ private struct TodoRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(todo.text)
-                    .font(.system(size: 13))
+                    .font(.system(size: 12))
                     .strikethrough(todo.completed)
                     .foregroundStyle(todo.completed ? Color.secondary : Color.primary)
                     .lineLimit(2)
@@ -307,8 +306,8 @@ private struct TodoRow: View {
             }
         }
         .contentShape(Rectangle())
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 10)
+        .frame(height: PartitionMetrics.todoRowHeight)
         .background(
             RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .fill(isDropTargeted ? Color.accentColor.opacity(0.18) : Color.clear)
@@ -341,7 +340,7 @@ private struct TodoRow: View {
         }
         .onDisappear {
             // 行在编辑态被移走的兜底提交：勾选完成（未完成→已完成是两个结构位置，
-            // SwiftUI 会销毁重建、@State 全丢）、切「高优」筛选、清除已完成、折叠分组、
+            // SwiftUI 会销毁重建、@State 全丢）、切筛选、清除已完成、折叠分组、
             // 删除该条等，都会让正在编辑的行离开当前列表。macOS 点 plain 按钮不会让
             // 输入框失焦，所以 onChange(editFocused) 拦不到这些，只能在这里最后提交一次。
             if isEditing { commitEdit() }
@@ -361,35 +360,9 @@ private struct TodoRow: View {
             return true
         }
         .contextMenu {
-            Button(isEditing ? "完成编辑" : "编辑待办") {
-                if isEditing { commitEdit() } else { startEdit(caretAt: (todo.text as NSString).length) }
+            if AppDelegate.shared?.config.todos(of: partitionId).contains(where: { $0.completed }) == true {
+                Button("清除已完成待办") { AppDelegate.shared?.clearCompletedTodos(partitionId) }
             }
-            Button("切换完成状态") { AppDelegate.shared?.toggleTodo(partitionId, todo.id) }
-            Menu("设置日期") {
-                Button("今天") { applyDue(Date()) }
-                Button("明天") {
-                    if let next = Calendar.current.date(byAdding: .day, value: 1, to: Date()) {
-                        applyDue(next)
-                    }
-                }
-                Button("选择日期…") {
-                    pickedDate = TodoDue.parse(todo.due) ?? Date()
-                    duePickerReady = false
-                    DispatchQueue.main.async { pickingDate = true }
-                }
-                if TodoDue.parse(todo.due) != nil {
-                    Button("清除日期") { AppDelegate.shared?.setTodoDue(partitionId, todo.id, due: nil) }
-                }
-            }
-            Menu("设置优先级") {
-                Button("🔴 高优先级") { AppDelegate.shared?.setTodoPriority(partitionId, todo.id, priority: "high") }
-                Button("🟠 中优先级") { AppDelegate.shared?.setTodoPriority(partitionId, todo.id, priority: "medium") }
-                Button("⚪ 低优先级") { AppDelegate.shared?.setTodoPriority(partitionId, todo.id, priority: "low") }
-            }
-            Divider()
-            Button("清除已完成待办") { AppDelegate.shared?.clearCompletedTodos(partitionId) }
-            Divider()
-            Button("删除该条", role: .destructive) { AppDelegate.shared?.removeTodo(partitionId, todo.id) }
         }
     }
 
@@ -425,10 +398,6 @@ private struct TodoRow: View {
     private func cancelEdit() {
         isEditing = false
     }
-
-    private func applyDue(_ date: Date) {
-        AppDelegate.shared?.setTodoDue(partitionId, todo.id, due: TodoDue.store(date))
-    }
 }
 
 /// 待办行内编辑框：包一层原生 NSTextField，自己驱动聚焦。
@@ -450,7 +419,7 @@ private struct TodoEditField: NSViewRepresentable {
     func makeNSView(context: Context) -> TodoEditTextField {
         let tf = TodoEditTextField()
         tf.delegate = context.coordinator
-        tf.font = .systemFont(ofSize: 13)
+        tf.font = .systemFont(ofSize: 12)
         tf.isBordered = false
         tf.isBezeled = false
         tf.drawsBackground = false

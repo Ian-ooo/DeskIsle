@@ -20,17 +20,6 @@ extension AppDelegate {
         return dir.path
     }
 
-    func pickAndImportInvoices(_ id: String) {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = true
-        panel.allowedFileTypes = Array(InvoiceCatalog.allowedExtensions)
-        panel.prompt = "导入"
-        guard panel.runModal() == .OK else { return }
-        importInvoices(id, paths: panel.urls.map(\.path))
-    }
-
     func importInvoices(_ id: String, paths: [String]) {
         if blockedByLock(id, action: "导入发票") { return }
         let directory = ensureInvoiceDirectory(for: id)
@@ -39,7 +28,8 @@ extension AppDelegate {
         var skipped = 0
         for path in paths {
             let existing = config.invoices(of: id)
-            switch InvoiceStore.importFile(from: path, into: URL(fileURLWithPath: directory), existing: existing) {
+            switch InvoiceStore.importFile(from: path, into: URL(fileURLWithPath: directory), existing: existing,
+                                           appSupport: appSupportDirectory) {
             case .imported(let fileName, let hash):
                 let record: [String: Any] = [
                     "id": UUID().uuidString,
@@ -66,7 +56,7 @@ extension AppDelegate {
             let extra = duplicates.count > 3 ? " 等" : ""
             Toast.shared.show("这张发票已经导入过", detail: names + extra, icon: "exclamationmark.triangle.fill")
         } else if imported > 0 {
-            Toast.shared.show("已导入 \(imported) 张发票", icon: "tray.and.arrow.down.fill")
+            Toast.shared.show("已归档 \(imported) 张发票", icon: "tray.and.arrow.down.fill")
         } else if skipped > 0 {
             Toast.shared.show("没有可导入的发票", detail: "请选择图片或 PDF", icon: "exclamationmark.triangle.fill")
         }
@@ -172,13 +162,21 @@ extension AppDelegate {
         saveSoon(0.2)
     }
 
-    func updateInvoice(_ partitionID: String, invoiceID: String, title: String, amountText: String,
-                       date: String, reimbursed: Bool) {
+    @discardableResult
+    func updateInvoice(_ partitionID: String, invoiceID: String, invoiceNumber: String, title: String,
+                       amountText: String, date: String, reimbursed: Bool) -> Bool {
+        let number = InvoiceFields.normalizeNumber(invoiceNumber)
+        let existing = config.invoices(of: partitionID)
+        if InvoiceCatalog.duplicate(ofNumber: number, in: existing, excludingID: invoiceID) != nil {
+            Toast.shared.show("这个发票号码已经存在", icon: "exclamationmark.triangle.fill")
+            return false
+        }
         config.updateUI { raw in
             guard var parts = raw["partitions"] as? [[String: Any]],
                   let i = parts.firstIndex(where: { ($0["id"] as? String) == partitionID }) else { return }
             var list = parts[i]["invoices"] as? [[String: Any]] ?? []
             guard let j = list.firstIndex(where: { ($0["id"] as? String) == invoiceID }) else { return }
+            list[j]["invoiceNumber"] = number
             list[j]["title"] = title.trimmingCharacters(in: .whitespacesAndNewlines)
             let trimmedAmount = amountText.trimmingCharacters(in: .whitespacesAndNewlines)
                 .replacingOccurrences(of: "¥", with: "")
@@ -197,6 +195,124 @@ extension AppDelegate {
             raw["partitions"] = parts
         }
         saveSoon(0.2)
+        return true
+    }
+
+    func setInvoiceReimbursed(_ partitionID: String, invoiceID: String, reimbursed: Bool) {
+        if blockedByLock(partitionID, action: reimbursed ? "标记报销" : "取消报销") { return }
+        config.updateUI { raw in
+            guard var parts = raw["partitions"] as? [[String: Any]],
+                  let i = parts.firstIndex(where: { ($0["id"] as? String) == partitionID }) else { return }
+            var list = parts[i]["invoices"] as? [[String: Any]] ?? []
+            guard let j = list.firstIndex(where: { ($0["id"] as? String) == invoiceID }) else { return }
+            list[j]["reimbursed"] = reimbursed
+            parts[i]["invoices"] = list
+            raw["partitions"] = parts
+        }
+        saveSoon(0.2)
+        autoFitHeight(partitionID)
+    }
+
+    func confirmDeleteInvoice(_ partitionID: String, invoiceID: String) {
+        if blockedByLock(partitionID, action: "删除发票") { return }
+        guard let item = config.invoices(of: partitionID).first(where: { ($0["id"] as? String) == invoiceID }) else { return }
+        let name = InvoiceCatalog.displayTitle(title: item["title"] as? String,
+                                               fileName: (item["fileName"] as? String) ?? "")
+        let alert = NSAlert()
+        alert.messageText = "删除这张发票？"
+        alert.informativeText = "「\(name)」会从归档目录移除，列表里也不再显示。"
+        alert.addButton(withTitle: "删除")
+        alert.addButton(withTitle: "取消")
+        alert.alertStyle = .warning
+        let screen = panels.first(where: { $0.partitionID == partitionID })?.screen
+        guard runAlert(alert, on: screen) == .alertFirstButtonReturn else { return }
+        deleteInvoice(partitionID, invoiceID: invoiceID)
+    }
+
+    func confirmDeleteReimbursedInvoices(_ partitionID: String) {
+        if blockedByLock(partitionID, action: "删除已报销发票") { return }
+        let reimbursed = config.invoices(of: partitionID).filter { InvoiceCatalog.isReimbursed($0) }
+        guard !reimbursed.isEmpty else { return }
+        let alert = NSAlert()
+        alert.messageText = "删除已报销发票？"
+        alert.informativeText = "将移除 \(reimbursed.count) 张已报销发票，归档目录里的对应文件也会一起删掉。"
+        alert.addButton(withTitle: "删除")
+        alert.addButton(withTitle: "取消")
+        alert.alertStyle = .warning
+        let screen = panels.first(where: { $0.partitionID == partitionID })?.screen
+        guard runAlert(alert, on: screen) == .alertFirstButtonReturn else { return }
+        deleteReimbursedInvoices(partitionID)
+    }
+
+    func deleteReimbursedInvoices(_ partitionID: String) {
+        let directory = ensureInvoiceDirectory(for: partitionID)
+        let reimbursed = config.invoices(of: partitionID).filter { InvoiceCatalog.isReimbursed($0) }
+        for item in reimbursed {
+            if let fileName = item["fileName"] as? String {
+                InvoiceStore.deleteStoredFile(directory: directory, fileName: fileName, appSupport: appSupportDirectory)
+            }
+            if let invoiceID = item["id"] as? String {
+                InvoiceDetailController.shared.closeIfShowing(invoiceID: invoiceID)
+            }
+        }
+        config.updateUI { raw in
+            guard var parts = raw["partitions"] as? [[String: Any]],
+                  let i = parts.firstIndex(where: { ($0["id"] as? String) == partitionID }) else { return }
+            var list = parts[i]["invoices"] as? [[String: Any]] ?? []
+            list.removeAll { InvoiceCatalog.isReimbursed($0) }
+            parts[i]["invoices"] = list
+            raw["partitions"] = parts
+        }
+        saveSoon(0.2)
+        autoFitHeight(partitionID)
+    }
+
+    func deleteInvoice(_ partitionID: String, invoiceID: String) {
+        guard let item = config.invoices(of: partitionID).first(where: { ($0["id"] as? String) == invoiceID }),
+              let fileName = item["fileName"] as? String else { return }
+        let directory = ensureInvoiceDirectory(for: partitionID)
+        InvoiceStore.deleteStoredFile(directory: directory, fileName: fileName, appSupport: appSupportDirectory)
+        config.updateUI { raw in
+            guard var parts = raw["partitions"] as? [[String: Any]],
+                  let i = parts.firstIndex(where: { ($0["id"] as? String) == partitionID }) else { return }
+            var list = parts[i]["invoices"] as? [[String: Any]] ?? []
+            list.removeAll { ($0["id"] as? String) == invoiceID }
+            parts[i]["invoices"] = list
+            raw["partitions"] = parts
+        }
+        InvoiceDetailController.shared.closeIfShowing(invoiceID: invoiceID)
+        saveSoon(0.2)
+        autoFitHeight(partitionID)
+    }
+
+    func relocateInvoiceFolder(_ id: String, from oldFolder: String, to newFolder: String) throws -> String {
+        let dest = try InvoiceStore.ensureDirectory(at: newFolder).path
+        let names = config.invoices(of: id).compactMap { $0["fileName"] as? String }
+        let mapping = oldFolder.isEmpty ? [:] : try InvoiceStore.relocateFiles(from: oldFolder, to: dest, fileNames: names)
+        if !mapping.isEmpty {
+            config.updateUI { raw in
+                guard var parts = raw["partitions"] as? [[String: Any]],
+                      let i = parts.firstIndex(where: { ($0["id"] as? String) == id }) else { return }
+                var list = parts[i]["invoices"] as? [[String: Any]] ?? []
+                for j in list.indices {
+                    guard let name = list[j]["fileName"] as? String, let stored = mapping[name] else { continue }
+                    list[j]["fileName"] = stored
+                }
+                parts[i]["invoices"] = list
+                raw["partitions"] = parts
+            }
+        }
+        if !oldFolder.isEmpty,
+           InvoiceStore.isDefaultZoneDirectory(oldFolder, appSupport: appSupportDirectory),
+           InvoiceStore.standardizedPath(oldFolder) != InvoiceStore.standardizedPath(dest) {
+            try? FileManager.default.removeItem(atPath: oldFolder)
+        }
+        return dest
+    }
+
+    func revealInvoiceFolder(_ partitionID: String) {
+        let directory = ensureInvoiceDirectory(for: partitionID)
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: directory)])
     }
 
     func copyInvoiceFile(_ partitionID: String, invoiceID: String) {
@@ -216,20 +332,17 @@ extension AppDelegate {
         updatePartition(id, key: "invoiceFilter", value: mode)
     }
 
-    func toggleInvoiceSort(_ id: String, by sortBy: String) {
+    func toggleInvoiceSort(_ id: String, by key: String) {
         let currentBy = config.str("invoiceSortBy", of: id) ?? "date"
         let currentOrder = config.str("invoiceSortOrder", of: id) ?? "desc"
-        if currentBy == sortBy {
-            updatePartition(id, key: "invoiceSortOrder", value: currentOrder == "desc" ? "asc" : "desc")
-        } else {
-            config.updateUI { raw in
-                guard var parts = raw["partitions"] as? [[String: Any]],
-                      let i = parts.firstIndex(where: { ($0["id"] as? String) == id }) else { return }
-                parts[i]["invoiceSortBy"] = sortBy
-                parts[i]["invoiceSortOrder"] = "desc"
-                raw["partitions"] = parts
-            }
-            saveSoon(0.2)
+        let nextOrder = currentBy == key ? (currentOrder == "desc" ? "asc" : "desc") : "desc"
+        config.updateUI { raw in
+            guard var parts = raw["partitions"] as? [[String: Any]],
+                  let i = parts.firstIndex(where: { ($0["id"] as? String) == id }) else { return }
+            parts[i]["invoiceSortBy"] = key
+            parts[i]["invoiceSortOrder"] = nextOrder
+            raw["partitions"] = parts
         }
+        saveSoon(0.2)
     }
 }

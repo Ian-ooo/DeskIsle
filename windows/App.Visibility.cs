@@ -27,7 +27,8 @@ namespace DeskIsle
         /// </summary>
         public void ToggleGhostMode(System.Windows.Forms.Screen? target = null)
         {
-            var screen = target ?? MonitorService.ScreenUnderCursor();
+            var screen = MonitorService.PrimaryScreen();
+            _ = target;
             var sid = MonitorService.DeviceIdOf(screen);
             _config.ToggleScreenHidden(sid);
             bool hidden = _config.IsScreenHidden(sid);
@@ -55,7 +56,8 @@ namespace DeskIsle
         /// </summary>
         public void ToggleScreenLock(System.Windows.Forms.Screen? target = null)
         {
-            var screen = target ?? MonitorService.ScreenUnderCursor();
+            var screen = MonitorService.PrimaryScreen();
+            _ = target;
             var sid = MonitorService.DeviceIdOf(screen);
             bool locked = !_config.IsScreenLocked(sid);
             _config.SetScreenLocked(sid, locked);
@@ -67,18 +69,20 @@ namespace DeskIsle
 
         public void ToggleTopBarVisibility()
         {
-            // 切换「光标所在屏」的顶栏
-            var sid = MonitorService.DeviceIdOf(MonitorService.ScreenUnderCursor());
-            SetTopBarVisibility(!_config.ShowTopBarFor(sid));
+            var screen = MonitorService.PrimaryScreen();
+            SetTopBarVisibility(!_config.ShowTopBarFor(MonitorService.DeviceIdOf(screen)), screen);
         }
 
         /// <summary>
-        /// 显示 / 隐藏**指定显示器**的顶部导航栏（默认 = 光标所在屏）。
-        /// 每屏的顶栏独立存在或销毁，其他显示器不受影响。
+        /// 显示 / 隐藏主屏顶部导航栏。传入的屏幕不是主屏时直接忽略。
         /// </summary>
         public void SetTopBarVisibility(bool visible, System.Windows.Forms.Screen? target = null)
         {
-            var screen = target ?? MonitorService.ScreenUnderCursor();
+            var primary = MonitorService.PrimaryScreen();
+            var screen = target ?? primary;
+            if (!string.Equals(MonitorService.DeviceIdOf(screen), MonitorService.DeviceIdOf(primary),
+                    StringComparison.OrdinalIgnoreCase))
+                return;
             var sid = MonitorService.DeviceIdOf(screen);
             // 新旧边距差就是分区该平移的量：隐藏 = 16-76 = -60（上移），显示 = +60。
             // ⚠️ 必须在改配置的前后各取一次，别写死 —— 与 mac visualTopMargin 同口径。
@@ -110,7 +114,7 @@ namespace DeskIsle
 
         /// <summary>
         /// 顶栏显隐时把目标屏的全部分区沿 y 一致平移。与 mac shiftPartitions 同源，
-        /// 用 LayoutEngine.TopBarShift 夹进新边距下的工作区（折叠按 44 显示高）。
+        /// 用 LayoutEngine.TopBarShift 夹进新边距下的工作区（折叠按 40 显示高）。
         /// </summary>
         private void ShiftPartitionsForTopBar(System.Windows.Forms.Screen screen, string sid, double delta)
         {
@@ -145,10 +149,11 @@ namespace DeskIsle
         /// </summary>
         public void AlignPartitions(string mode, System.Windows.Forms.Screen? target = null)
         {
-            var screen = target ?? MonitorService.ScreenUnderCursor();
+            var screen = MonitorService.PrimaryScreen();
+            _ = target;
             var sid = MonitorService.DeviceIdOf(screen);
 
-            // 记录本屏的对齐模式（写在 alignModeByScreen）
+            // 记录主屏的对齐模式（写在 alignModeByScreen）
             _config.SetAlignModeFor(sid, mode);
 
             // 只取本屏分区（以窗口当前所在显示器归类）。
@@ -207,7 +212,7 @@ namespace DeskIsle
         /// <summary>
         /// 排版按窗口此刻的真实宽高，不按模型里可能偏小的数字。
         /// 模型偏小、窗口被最小高度撑大时，列间距按小尺寸算，窗口会叠在一起。
-        /// 折叠态只同步宽度：高度仍记展开尺寸，占位由折叠高度 44 负责。
+        /// 折叠态只同步宽度：高度仍记展开尺寸，占位由折叠高度 40 负责。
         /// </summary>
         private static void UseVisibleSize(PartitionWindow win)
         {
@@ -223,7 +228,8 @@ namespace DeskIsle
         /// </summary>
         public void RealignPartitions(System.Windows.Forms.Screen? target = null)
         {
-            var screen = target ?? MonitorService.ScreenUnderCursor();
+            var screen = MonitorService.PrimaryScreen();
+            _ = target;
             var sid = MonitorService.DeviceIdOf(screen);
             AlignPartitions(_config.AlignModeFor(sid), screen);
         }
@@ -238,7 +244,8 @@ namespace DeskIsle
         /// </summary>
         public void AutoFitAllPartitions(System.Windows.Forms.Screen? target = null)
         {
-            var sid = MonitorService.DeviceIdOf(target ?? MonitorService.ScreenUnderCursor());
+            _ = target;
+            var sid = MonitorService.DeviceIdOf(MonitorService.PrimaryScreen());
 
             int skipped = 0, changed = 0;
             foreach (var win in _partitionWindows.Where(w => w.ScreenId == sid))

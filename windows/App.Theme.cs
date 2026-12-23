@@ -159,7 +159,7 @@ namespace DeskIsle
 
         /// <summary>
         /// 显示器设置变化后：同屏几何变了就把分区按配置摆回去，清理已拔掉显示器的隐藏态，
-        /// 并按新集合重建顶栏，保证每块屏有且只有一个顶栏。
+        /// 并重建顶栏，保证主屏有且只有一个顶栏。
         ///
         /// ⚠️ **不在这里清理按屏设置（对齐模式 / 锁定 / 顶栏显隐）**——mac 端踩过的坑：
         /// 屏幕事件到达时外接屏可能还没枚举完，一刀清掉会把用户设置抹掉且不可恢复。
@@ -490,50 +490,25 @@ namespace DeskIsle
         }
 
         /// <summary>
-        /// 分辨率/显示器断开变化后，把跑到屏幕外的分区弹性拉回来（只纠正越界，不动正常分区）。
-        ///
-        /// ⚠️ **归属解析只信 <see cref="PartitionModel.ScreenKey"/>（稳定键）**：
-        /// 旧字段 <c>screenId</c>（DeviceName）仅作兼容回退。找不到归属屏时**只临时寄放
-        /// 主屏显示，绝不改写归属、不落盘坐标** —— mac 端踩过的坑：静默改挂主屏会把
-        /// 外接屏的归属永久坐实，屏幕回来后布局再也回不去了。
+        /// 把分区拉回主屏工作区，并把归属写成主屏。副屏上不留分区。
         /// </summary>
         private void EnsurePartitionsInBounds()
         {
             var primaryScreen = MonitorService.PrimaryScreen();
+            var primaryId = MonitorService.DeviceIdOf(primaryScreen);
+            var primaryKey = MonitorService.StableKeyOf(primaryScreen);
+            var workArea = SystemParameters.WorkArea;
 
             foreach (var win in _partitionWindows)
             {
                 var model = win.Model;
-                // 归属解析：screenKey 优先（跨重启稳定），screenId 回退（仅同会话可靠）
-                var target = MonitorService.ScreenFromStableKey(model.ScreenKey)
-                             ?? MonitorService.ScreenFromDeviceId(model.ScreenId ?? string.Empty);
-                bool parked = target == null;   // 归属屏不在线（拔掉 / 还没枚举出来）
-                var screen = target ?? primaryScreen;
-
-                if (!parked)
-                {
-                    // 幂等迁移：旧配置只有 screenId，能对上当前在线屏就补齐稳定键。
-                    // 只有分区坐标确实落在该屏工作区附近才补 —— 重启后 DeviceName 重排时
-                    // 「碰巧同号」的另一块屏不该被坐实成归属。
-                    if (string.IsNullOrEmpty(model.ScreenKey)
-                        && PositionNearScreen(model, MonitorService.WorkingAreaDIP(screen, win)))
-                    {
-                        model.ScreenKey = MonitorService.StableKeyOf(screen);
-                    }
-                    // 运行时字段同步：供排查与旧读取器使用（不做归属决策）
-                    var liveId = MonitorService.DeviceIdOf(screen);
-                    if (model.ScreenId != liveId) model.ScreenId = liveId;
-                }
-
-                Rect workArea;
-                try { workArea = MonitorService.WorkingAreaDIP(screen, win); }
-                catch { workArea = SystemParameters.WorkArea; }
+                model.ScreenId = primaryId;
+                model.ScreenKey = primaryKey;
 
                 // 与对齐、与 Mac visualTopMargin 同一口径：有顶栏 76，没顶栏 24。
-                string? sid = string.IsNullOrEmpty(win.ScreenId) ? model.ScreenId : win.ScreenId;
-                double topMargin = _config.ShowTopBarFor(sid) ? 76.0 : 16.0;
+                double topMargin = _config.ShowTopBarFor(primaryId) ? 76.0 : 16.0;
                 double w = model.Width > 0 ? model.Width : 260;
-                double h = model.IsCollapsed ? 44 : (model.Height > 0 ? model.Height : 300);
+                double h = model.IsCollapsed ? PartitionMetrics.HeaderHeight : (model.Height > 0 ? model.Height : 300);
 
                 double curX = win.Left;
                 double curY = win.Top;
@@ -557,13 +532,8 @@ namespace DeskIsle
                 {
                     win.Left = newX;
                     win.Top = newY;
-                    // 寄放态：只挪窗口显示位置，**不把寄放坐标写进 Model** ——
-                    // 归属屏回来时才能按原坐标归位
-                    if (!parked)
-                    {
-                        model.X = (int)Math.Round(newX);
-                        model.Y = (int)Math.Round(newY);
-                    }
+                    model.X = (int)Math.Round(newX);
+                    model.Y = (int)Math.Round(newY);
                 }
             }
 

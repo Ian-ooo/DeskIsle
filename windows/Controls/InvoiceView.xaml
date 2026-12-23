@@ -2,40 +2,67 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
-    <Grid Margin="8,4,8,8">
+    <Grid Margin="6,3,6,6" ContextMenuOpening="InvoiceContextMenu_Opening">
+        <Grid.ContextMenu>
+            <ContextMenu>
+                <MenuItem Header="删除已报销发票" Click="ClearReimbursed_Click"/>
+            </ContextMenu>
+        </Grid.ContextMenu>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,4">
-            <Button DockPanel.Dock="Right" Content="导入" Padding="8,2" Margin="6,0,0,0" Click="Import_Click"/>
-            <TextBox x:Name="SearchBox" FontSize="12" Padding="6,3" TextChanged="Search_TextChanged"/>
-        </DockPanel>
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+            <Grid Margin="2,0,2,0" Height="20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource FluentIconFont}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBox x:Name="SearchBox" Grid.Column="1" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11"
+                         VerticalAlignment="Center" TextChanged="Search_TextChanged" KeyDown="Search_KeyDown" Tag="搜索"/>
+                <Button x:Name="ClearSearchBtn" Grid.Column="2" Content="&#xE711;" FontFamily="{StaticResource FluentIconFont}" FontSize="10"
+                        Width="16" Height="16" Padding="0" Background="Transparent" BorderThickness="0"
+                        Foreground="{DynamicResource TextSecondaryBrush}" Visibility="Collapsed"
+                        Click="ClearSearch_Click" ToolTip="清除搜索（Esc）"/>
+            </Grid>
+            <Border Height="1" Margin="0,2,0,2" Background="{DynamicResource DividerBrush}"/>
+            <Grid Margin="4,0,4,0" Height="20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="48"/>
+                    <ColumnDefinition Width="80"/>
+                    <ColumnDefinition Width="16"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <Button Content="全部" Tag="all" Padding="6,1" Margin="0,0,4,0" Click="Filter_Click"/>
+                    <Button Content="未报销" Tag="unreimbursed" Padding="6,1" Margin="0,0,4,0" Click="Filter_Click"/>
+                    <Button Content="已报销" Tag="reimbursed" Padding="6,1" Margin="0,0,4,0" Click="Filter_Click"/>
+                </StackPanel>
+                <Button x:Name="DateSortBtn" Grid.Column="1" Content="日期" Padding="0" HorizontalAlignment="Right"
+                        Background="Transparent" BorderThickness="0" FontSize="10" Click="DateSort_Click"/>
+                <Button x:Name="AmountSortBtn" Grid.Column="2" Content="金额" Padding="0" HorizontalAlignment="Right"
+                        Background="Transparent" BorderThickness="0" FontSize="10" Click="AmountSort_Click"/>
+                <Button x:Name="ClearReimbursedBtn" Grid.Column="3" Content="×" Padding="0" Width="16"
+                        Click="ClearReimbursed_Click" Visibility="Collapsed" ToolTip="删除已报销发票"
+                        Background="Transparent" BorderThickness="0"/>
+            </Grid>
+        </StackPanel>
 
-        <DockPanel Grid.Row="1" Margin="0,0,0,4">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="日期" Padding="6,1" Margin="2,0,0,0" Click="SortDate_Click"/>
-                <Button Content="金额" Padding="6,1" Margin="2,0,0,0" Click="SortAmount_Click"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal">
-                <Button Content="全部" Tag="all" Padding="6,1" Margin="0,0,4,0" Click="Filter_Click"/>
-                <Button Content="未报销" Tag="unreimbursed" Padding="6,1" Margin="0,0,4,0" Click="Filter_Click"/>
-                <Button Content="已报销" Tag="reimbursed" Padding="6,1" Click="Filter_Click"/>
-            </StackPanel>
-        </DockPanel>
-
-        <DockPanel Grid.Row="2" Margin="2,0,2,4">
-            <TextBlock DockPanel.Dock="Right" x:Name="MonthTotalText" FontWeight="SemiBold" FontSize="11"/>
-            <TextBlock Text="本月未报销" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"/>
-        </DockPanel>
-
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel"/>
         </ScrollViewer>
-        <TextBlock x:Name="EmptyText" Grid.Row="3" Text="导入图片或 PDF 发票" HorizontalAlignment="Center"
-                   VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
+        <StackPanel x:Name="EmptyPrompt" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="EmptyIcon" Text="&#xE721;" FontFamily="{StaticResource FluentIconFont}"
+                       FontSize="26" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
+                       Margin="0,0,0,6" Visibility="Collapsed"/>
+            <TextBlock x:Name="EmptyText" Text="拖入图片或 PDF 发票" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
+            <Button x:Name="EmptyClearSearchBtn" Content="清除搜索（Esc）" Margin="0,6,0,0"
+                    Background="Transparent" BorderThickness="0" Foreground="{DynamicResource FluentAccentBrush}"
+                    FontSize="11" Cursor="Hand" Click="ClearSearch_Click" Visibility="Collapsed"/>
+        </StackPanel>
     </Grid>
 </UserControl>

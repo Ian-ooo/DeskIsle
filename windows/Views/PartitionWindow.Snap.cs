@@ -21,8 +21,19 @@ namespace DeskIsle.Views
     public partial class PartitionWindow : Window
     {
         // MARK: - 拖拽磁吸与尺寸联动
+        private int _keepOnPrimaryDepth;
+
+        /// <summary>拖出主屏时拉回来。改 Left/Top 会重入本事件，用深度挡住。</summary>
+        private void KeepOnPrimary()
+        {
+            _keepOnPrimaryDepth++;
+            try { MonitorService.ClampToPrimary(this); }
+            finally { _keepOnPrimaryDepth--; }
+        }
+
         private void OnLocationChanged(object? sender, EventArgs e)
         {
+            if (_keepOnPrimaryDepth > 0) return;
             // 锁定不只是「不让拖」：程序重排（对齐 / 应用布局预设）同样不该动它
             if (IsLockedHere) return;
 
@@ -38,12 +49,12 @@ namespace DeskIsle.Views
                 Top = snappedY;
             }
 
+            KeepOnPrimary();
             Model.X = Left;
             Model.Y = Top;
-            // 分区被拖到另一块显示器时同步它的屏幕归属（重启后仍归到正确的显示器分组）
-            var sid = MonitorService.DeviceIdOf(CurrentScreen);
-            if (Model.ScreenId != sid) Model.ScreenId = sid;
-            Model.ScreenKey = MonitorService.StableKeyOf(CurrentScreen);
+            var primary = MonitorService.PrimaryScreen();
+            Model.ScreenId = MonitorService.DeviceIdOf(primary);
+            Model.ScreenKey = MonitorService.StableKeyOf(primary);
             _config.Save();
         }
 

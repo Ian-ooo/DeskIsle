@@ -120,7 +120,7 @@ namespace DeskIsle.Views
         private void CancelHeightAnimation()
         {
             bool wasAnimating = _collapseAnim.Cancel();
-            // 先读动画当前帧的值：移除时钟后 DP 会掉回很久以前的本地值（44 或展开高度），
+            // 先读动画当前帧的值：移除时钟后 DP 会掉回很久以前的本地值（40 或展开高度），
             // 连点 / hover 打断就会「闪一下」。钉住中间态，新动画从当前可见高度平滑接续
             // （与 mac applyCollapsed 取 startH = frame.height 同口径）。
             double current = wasAnimating ? Height : 0;

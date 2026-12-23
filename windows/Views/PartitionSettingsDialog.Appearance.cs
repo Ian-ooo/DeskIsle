@@ -202,12 +202,58 @@ namespace DeskIsle.Views
                 _model.ViewMode = _viewModeBox.SelectedValue as string == "list" ? "list" : "grid";
             }
 
+            if (_model.Type == "invoice" && !string.IsNullOrWhiteSpace(_invoiceFolder))
+            {
+                string oldFolder = _model.FolderPath ?? "";
+                if (!string.Equals(System.IO.Path.GetFullPath(_invoiceFolder),
+                        string.IsNullOrWhiteSpace(oldFolder) ? "" : System.IO.Path.GetFullPath(oldFolder),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        RelocateInvoiceFolder(oldFolder, _invoiceFolder);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("无法更换归档位置：" + ex.Message, "分区设置");
+                        return;
+                    }
+                }
+            }
+
             CommitStyle();
 
             _config.Save();
             _onApplied();
             DialogResult = true;
             Close();
+        }
+
+        private void RelocateInvoiceFolder(string oldFolder, string newFolder)
+        {
+            string dest = InvoiceStore.EnsureDirectory(newFolder);
+            var names = (_model.Invoices ?? new List<InvoiceItem>())
+                .Select(item => item.FileName ?? "")
+                .Where(name => !string.IsNullOrWhiteSpace(name));
+            var mapping = string.IsNullOrWhiteSpace(oldFolder)
+                ? new Dictionary<string, string>()
+                : InvoiceStore.RelocateFiles(oldFolder, dest, names);
+            if (_model.Invoices != null)
+            {
+                foreach (var item in _model.Invoices)
+                {
+                    if (item.FileName != null && mapping.TryGetValue(item.FileName, out var stored))
+                        item.FileName = stored;
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(oldFolder)
+                && InvoiceStore.IsDefaultZoneDirectory(oldFolder, InvoiceStore.AppSupportDirectory())
+                && !string.Equals(System.IO.Path.GetFullPath(oldFolder), System.IO.Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase)
+                && System.IO.Directory.Exists(oldFolder))
+            {
+                try { System.IO.Directory.Delete(oldFolder, recursive: true); } catch { }
+            }
+            _model.FolderPath = dest;
         }
 
     }

@@ -121,8 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func panel(for id: String) -> PartitionPanel? {
         panels.first { $0.partitionID == id }
     }
-    /// 每台显示器一个顶栏实例（键 = CGDirectDisplayID）。
-    /// 多屏下各屏顶栏只控制本屏分区（显隐 / 对齐 / 新建），互不干扰。
+    /// 顶栏实例（键 = CGDirectDisplayID）。只在主屏创建，控制主屏分区。
     var topBars: [CGDirectDisplayID: TopBarPanel] = [:]
     var statusItem: NSStatusItem?
     /// 状态栏菜单（不用 `statusItem.menu`，改由 `statusButtonClicked` 显式定位弹出）

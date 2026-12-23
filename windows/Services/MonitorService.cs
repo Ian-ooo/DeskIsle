@@ -116,6 +116,35 @@ namespace DeskIsle.Services
         /// <summary>主显示器。</summary>
         public static Screen PrimaryScreen() => Screen.PrimaryScreen ?? Screen.AllScreens[0];
 
+        /// <summary>把窗口中心夹进主屏工作区。坐标与 <c>SystemParameters.WorkArea</c> 同一套逻辑单位。</summary>
+        public static void ClampToPrimary(Window window)
+        {
+            var wa = SystemParameters.WorkArea;
+            double w = window.Width;
+            if (double.IsNaN(w) || w < 1) w = window.ActualWidth > 1 ? window.ActualWidth : 260;
+            double h = window.Height;
+            if (double.IsNaN(h) || h < 1) h = window.ActualHeight > 1 ? window.ActualHeight : 48;
+            double maxX = Math.Max(wa.Left, wa.Right - w);
+            double maxY = Math.Max(wa.Top, wa.Bottom - h);
+            double nx = Math.Min(Math.Max(window.Left, wa.Left), maxX);
+            double ny = Math.Min(Math.Max(window.Top, wa.Top), maxY);
+            if (Math.Abs(nx - window.Left) > 0.5) window.Left = nx;
+            if (Math.Abs(ny - window.Top) > 0.5) window.Top = ny;
+        }
+
+        /// <summary>设置类窗口打开前摆到主屏正中。Width/Height 还没量出来时用兜底尺寸。</summary>
+        public static void CenterOnPrimary(Window window)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            var wa = SystemParameters.WorkArea;
+            double w = window.Width;
+            if (double.IsNaN(w) || w < 1) w = 420;
+            double h = window.Height;
+            if (double.IsNaN(h) || h < 1) h = 240;
+            window.Left = wa.Left + Math.Max(0, (wa.Width - w) / 2);
+            window.Top = wa.Top + Math.Max(16, (wa.Height - h) / 2);
+        }
+
         /// <summary>按 DeviceName 查显示器。</summary>
         public static Screen? ScreenFromDeviceId(string deviceId) =>
             Screen.AllScreens.FirstOrDefault(s => s.DeviceName.Equals(deviceId, StringComparison.OrdinalIgnoreCase));

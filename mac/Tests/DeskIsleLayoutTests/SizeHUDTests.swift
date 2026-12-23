@@ -36,7 +36,7 @@ final class SizeHUDTests: XCTestCase {
         }
     }
 
-    /// 不能再小还要 **不越界**：内容比胶囊还小时（折叠态 44pt 高），不能被裁掉或挤出边界。
+    /// 不能再小还要 **不越界**：内容比胶囊还小时（折叠态 40pt 高），不能被裁掉或挤出边界。
     func testNeverOverflowsTinyContent() {
         let f = SizeHUD.frame(contentWidth: 40, contentHeight: 44,
                               labelWidth: labelSize.w, labelHeight: labelSize.h)

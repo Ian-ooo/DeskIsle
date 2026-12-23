@@ -23,7 +23,7 @@ namespace DeskIsle
 
         private void SaveLayoutPresetInteractive()
         {
-            var screen = MonitorService.ScreenUnderCursor();
+            var screen = MonitorService.PrimaryScreen();
             var sid = MonitorService.DeviceIdOf(screen);
             int count = _partitionWindows.Count(w => w.ScreenId == sid);
 
@@ -68,7 +68,7 @@ namespace DeskIsle
                 return false;
             }
 
-            string sid = MonitorService.DeviceIdOf(MonitorService.ScreenUnderCursor());
+            string sid = MonitorService.DeviceIdOf(MonitorService.PrimaryScreen());
             var wins = _partitionWindows.Where(w => w.ScreenId == sid).ToList();
             if (wins.Count == 0)
             {
@@ -106,7 +106,7 @@ namespace DeskIsle
             // 那块屏已经不在了才退到光标所在屏。
             var targetScreen = MonitorService.AllScreens()
                                     .FirstOrDefault(s => MonitorService.DeviceIdOf(s) == preset.ScreenId)
-                                ?? MonitorService.ScreenUnderCursor();
+                                ?? MonitorService.PrimaryScreen();
             string targetSid = MonitorService.DeviceIdOf(targetScreen);
 
             // 取一个目标屏上的窗口做 DPI 换算参考（多屏缩放不同）

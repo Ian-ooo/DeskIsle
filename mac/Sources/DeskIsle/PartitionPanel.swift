@@ -23,7 +23,7 @@ enum PeekMotion {
     // (0.25, 0.05 / 0.50, 1)：起步就有位移、中段不猛冲、收尾平缓。
     //
     // 旧的 (0.65, 0 / 0.35, 1) 是极陡的 easeInOutCubic：前 30% 时间只走 11%，
-    // 中间 20% 时间却走掉 50%，峰值速率达线性曲线的 2.85 倍。窗口从 44pt 长到
+    // 中间 20% 时间却走掉 50%，峰值速率达线性曲线的 2.85 倍。窗口从 40pt 长到
     // 180pt 时，136pt 位移里有 68pt 挤在约 0.056s 内完成 —— 视觉上就是「先憋住、
     // 突然向下坠一下、再急停」的向下弹跳感。方向二把这条曲线也用到了 SwiftUI
     // 内容淡入上，两条同曲线动画叠加后观感被进一步放大。
@@ -54,7 +54,7 @@ enum PeekMotion {
 ///
 /// 字号取 12.5pt（而非此前的 13pt）：标题栏右侧的按钮个数在增长（置顶/锁定/设置/自适应/
 /// 折叠/删除），13pt 下中文标题在默认宽度分区里会被压到截断；
-/// 12.5pt 同屏能多放下约 1 个汉字，且与 44pt 标题栏的留白比例更协调。
+/// 12.5pt 同屏能多放下约 1 个汉字，且与 40pt 标题栏的留白比例更协调。
 enum DeskFont {
     /// 顶栏品牌名、分区标题正文。
     static let header = Font.system(size: 12.5, weight: .semibold)
@@ -299,7 +299,7 @@ final class PartitionPanel: NSPanel {
     private var peekTimer: DispatchSourceTimer?
 
     /// 折叠稳定后窗口必须正好是标题栏高。实测会停在 45：多出来的 1pt 落在标题栏下面，
-    /// 浅色内容（便签、文件列表）就在底边露出一条白线。只夹「刚好比 44 高一点点」的情况，
+    /// 浅色内容（便签、文件列表）就在底边露出一条白线。只夹「刚好比 40 高一点点」的情况，
     /// 悬停展开的完整高度不会被夹住。
     private var applyingCollapsedClamp = false
 
@@ -331,11 +331,11 @@ final class PartitionPanel: NSPanel {
         return r
     }
 
-    /// 折叠：窗口收窄到标题栏高度（44）；展开：恢复 `expandedHeight`。
+    /// 折叠：窗口收窄到标题栏高度（40）；展开：恢复 `expandedHeight`。
     ///
     /// ⚠️ 刻意不用 `animator().setFrame` 的 AppKit 隐式动画：三段式结构里 B+C 常驻
     /// 挂载（不再卸载，也就没有空窗闪白），SwiftUI 布局会打断隐式 frame 动画，
-    /// 实测收起停在 81pt 不再缩到 44pt。改为主线程 60fps 显式逐帧 setFrame，
+    /// 实测收起停在 81pt 不再缩到 40pt。改为主线程 60fps 显式逐帧 setFrame，
     /// 每帧强制设定 frame，SwiftUI 布局无法把动画「取消」；曲线仍取 PeekMotion。
     func applyCollapsed(_ collapsed: Bool, expandedHeight: CGFloat, animate: Bool = true) {
         let h = collapsed ? PartitionMetrics.headerHeight : expandedHeight
@@ -416,12 +416,13 @@ final class PartitionPanel: NSPanel {
         // 再夹一次可见区会把 origin 推偏（表现为收起末尾窗口整体下移）。
         // 放行窗口要覆盖到 completionHandler 之后：动画刚结束时 AppKit 还会
         // 用「当前 frame.height」再问一次约束，若此时已恢复常规口径，会把窗口
-        // 钉在最后一个中间高度（实测收起停在 81pt 而不是 44pt）。
+        // 钉在最后一个中间高度（实测收起停在 81pt 而不是 40pt）。
         if CACurrentMediaTime() <= peekAnimDeadline { return frameRect }
         let useProposedSize = allowFrameSizeChange || isResizing
         let w = useProposedSize ? frameRect.width : frame.width
         let h = useProposedSize ? frameRect.height : frame.height
-        let target = screen ?? self.screen
+        let primaryID = CGMainDisplayID()
+        let target = NSScreen.screens.first { $0.displayID == primaryID } ?? screen ?? self.screen
         guard let target else {
             return NSRect(x: frameRect.origin.x, y: frameRect.origin.y, width: w, height: h)
         }
@@ -482,7 +483,7 @@ final class PartitionPanel: NSPanel {
 
     /// 该点是否落在「可拖窗口」的标题栏条带上。
     ///
-    /// 只用顶部 `Layout.headerHeight`（44pt）这一条 —— 内容区一律不拖，
+    /// 只用顶部 `Layout.headerHeight`（40pt）这一条 —— 内容区一律不拖，
     /// 否则会抢走分区内条目的拖拽（把文件拖出去）与便签的文本选择。
     /// 顶部 5pt / 两角 8pt 是缩放手柄，已被 `resizeEdge(for:)` 先行判定，这里不再重复排除。
     private func isInTitleBar(_ pt: NSPoint) -> Bool {
@@ -887,7 +888,7 @@ extension NSWindow.Level {
 //   背景（毛玻璃 + 描边，不吃点击）
 //   B+C 内容（按展开态高度排好，窗口变矮时底边被裁掉）
 //   密码遮挡（和 B+C 同一个矩形，只在锁定时出现）
-//   A 标题栏（固定 44pt，永远压在最上面）
+//   A 标题栏（固定 40pt，永远压在最上面）
 //
 // 以前这四层在同一棵 SwiftUI 里用 overlay 叠。便签的 NSTextView、待办和文件列表的
 // NSScrollView 会画到标题栏上，也会挡住密码框的点击。拆成独立的 NSHostingView 之后，
@@ -926,7 +927,7 @@ struct PartitionBackdrop: View {
 }
 
 /// SwiftUI 宿主默认会把 ideal 尺寸回传给窗口，折叠动画就会被夹在 81pt。
-/// 这里关掉，并清掉安全区，标题栏才能严丝合缝地占满 44pt。
+/// 这里关掉，并清掉安全区，标题栏才能严丝合缝地占满 40pt。
 final class ClearHost<Content: View>: NSHostingView<Content> {
     override var isOpaque: Bool { false }
 
@@ -1002,7 +1003,7 @@ final class PartitionChromeView: NSView {
     }
 
     func syncGate() {
-        // 窗口若停在 45（标题栏 44），底边会露出 1pt。便签和文件列表的底是浅色，
+        // 窗口若停在 41（标题栏 40），底边会露出 1pt。便签和文件列表的底是浅色，
         // 看起来就是一条白线。没真正展开之前，内容和遮挡层都先藏起来。
         let reveal = bodyRevealed
         bodyHost.isHidden = !reveal

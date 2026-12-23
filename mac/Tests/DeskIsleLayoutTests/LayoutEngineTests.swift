@@ -24,28 +24,30 @@ final class LayoutEngineTests: XCTestCase {
     }
 
     func testHeaderAndMinimumHeight() {
-        XCTAssertEqual(PartitionMetrics.headerHeight, 44)
+        XCTAssertEqual(PartitionMetrics.headerHeight, 40)
         XCTAssertEqual(PartitionMetrics.minHeight, 150)
-        XCTAssertEqual(LayoutEngine.collapsedHeight, 44)
+        XCTAssertEqual(LayoutEngine.collapsedHeight, 40)
     }
 
     // MARK: - 内容高度口径
 
     func testGridColumnsAtStandardWidth() {
-        // 典型分区宽 316（1680 屏按 5 列自适应均分）→ (316-20)/82 = 3.6 → 3 列
-        XCTAssertEqual(PartitionMetrics.gridColumns(width: 316), 3)
+        // 典型分区宽 316（1680 屏按 5 列自适应均分）→ (304+4)/(72+4) = 4.05 → 4 列
+        XCTAssertEqual(PartitionMetrics.gridColumns(width: 316), 4)
         // 宽度不足以放下一个 tile 时仍保底 1 列，不能返回 0
         XCTAssertEqual(PartitionMetrics.gridColumns(width: 60), 1)
         XCTAssertEqual(PartitionMetrics.gridColumns(width: 0), 1)
     }
 
     func testGridContentHeightMatchesViewLayout() {
-        // 1 行：工具栏 28 + 1×74 + 上下留白 20 = 122
-        XCTAssertEqual(PartitionMetrics.gridContentHeight(count: 1, width: 316), 122, accuracy: 0.001)
-        // 3 列时 12 条 = 4 行：28 + 4×74 + 20 = 344
-        XCTAssertEqual(PartitionMetrics.gridContentHeight(count: 12, width: 316), 344, accuracy: 0.001)
-        // 空目录只留工具栏与留白
-        XCTAssertEqual(PartitionMetrics.gridContentHeight(count: 0, width: 316), 48, accuracy: 0.001)
+        // 1 行：分隔线 1 + 底留白 6 + 工具栏与路径行 45 + tile 46 = 98
+        XCTAssertEqual(PartitionMetrics.gridContentHeight(count: 1, width: 316), 98, accuracy: 0.001)
+        // 4 列时 12 条 = 3 行：52 + 3×46 + 2×4 = 198
+        XCTAssertEqual(PartitionMetrics.gridContentHeight(count: 12, width: 316), 198, accuracy: 0.001)
+        // 空目录只留分隔线、底留白、工具栏与路径行
+        XCTAssertEqual(PartitionMetrics.gridContentHeight(count: 0, width: 316), 52, accuracy: 0.001)
+        // 默认高度 200：2 行网格仍能完整看见
+        XCTAssertLessThanOrEqual(PartitionMetrics.headerHeight + PartitionMetrics.gridContentHeight(count: 7, width: 316), 200)
     }
 
     /// 曾经的核心 bug：根目录 1 条与子目录 12 条必须得到**不同**的高度。
@@ -54,14 +56,14 @@ final class LayoutEngineTests: XCTestCase {
         let width: CGFloat = 316
         let rootOnly = PartitionMetrics.headerHeight + PartitionMetrics.gridContentHeight(count: 1, width: width)
         let subfolder = PartitionMetrics.headerHeight + PartitionMetrics.gridContentHeight(count: 12, width: width)
-        XCTAssertEqual(rootOnly, 166, accuracy: 0.001)   // 与线上实测值一致
-        XCTAssertEqual(subfolder, 388, accuracy: 0.001)  // 与用户 work 分区实测值一致
+        XCTAssertEqual(rootOnly, 138, accuracy: 0.001)
+        XCTAssertEqual(subfolder, 238, accuracy: 0.001)
         XCTAssertGreaterThan(subfolder, rootOnly)
     }
 
     func testNotesContentHeight() {
-        // 空文本至少 1 行：1 × 16 + 上下留白与状态栏 34 = 50
-        XCTAssertEqual(PartitionMetrics.notesContentHeight(text: "", width: 316), 50, accuracy: 0.001)
+        // 空文本至少 1 行：1 × 16 + 第二行与留白 31 = 47
+        XCTAssertEqual(PartitionMetrics.notesContentHeight(text: "", width: 316), 47, accuracy: 0.001)
         // 行数随文本增长而单调不减
         let short = PartitionMetrics.notesContentHeight(text: "abc", width: 316)
         let long = PartitionMetrics.notesContentHeight(text: String(repeating: "字", count: 500), width: 316)
@@ -78,7 +80,7 @@ final class LayoutEngineTests: XCTestCase {
         // 21 行、每行都短于可用宽度 → 恰好 21 视觉行
         let list = (0..<21).map { "line \($0)" }.joined(separator: "\n")
         XCTAssertEqual(PartitionMetrics.notesVisualLineCount(text: list, width: width), 21)
-        XCTAssertEqual(PartitionMetrics.notesContentHeight(text: list, width: width), 21 * 16 + 34, accuracy: 0.001)
+        XCTAssertEqual(PartitionMetrics.notesContentHeight(text: list, width: width), 21 * 16 + 31, accuracy: 0.001)
 
         // 同样 101 个半角字符：挤成 3 行 vs 铺成 21 行 —— 行数是 7 倍关系
         let oneLine = String(repeating: "a", count: 100)
@@ -145,27 +147,29 @@ final class LayoutEngineTests: XCTestCase {
         XCTAssertEqual(PartitionMetrics.notesVisualLineCount(text: text, width: width), 21)
 
         let contentH = PartitionMetrics.notesContentHeight(text: text, width: width)
-        XCTAssertEqual(contentH, 370, accuracy: 0.001)
+        XCTAssertEqual(contentH, 364, accuracy: 0.001)
 
         let h = PartitionMetrics.windowHeight(contentHeight: contentH, visibleScreenHeight: 1050)
-        XCTAssertEqual(h, 414, accuracy: 0.001)
+        XCTAssertEqual(h, 404, accuracy: 0.001)
         // 必须**明显大于**旧实现的 150（minHeight），否则用户仍然看不到变化
         XCTAssertGreaterThan(h, 380)
     }
 
     func testTodoContentHeight() {
-        // 空状态（无待办）：固定开销 (63) + 空状态占位 (68) = 131
-        XCTAssertEqual(PartitionMetrics.todoContentHeight(count: 0), 131, accuracy: 0.001)
-        // 5 个待办：固定开销 (63) + 5 * 单项行高 (28) = 203
-        XCTAssertEqual(PartitionMetrics.todoContentHeight(count: 5), 203, accuracy: 0.001)
+        // 空状态（无待办）：固定开销 (52) + 空状态占位 (68) = 120
+        XCTAssertEqual(PartitionMetrics.todoContentHeight(count: 0), 120, accuracy: 0.001)
+        // 5 个待办：固定开销 (52) + 5 * 单项行高 (22) = 162
+        XCTAssertEqual(PartitionMetrics.todoContentHeight(count: 5), 162, accuracy: 0.001)
         // 负数不应产生负高度
-        XCTAssertEqual(PartitionMetrics.todoContentHeight(count: -3), 131, accuracy: 0.001)
+        XCTAssertEqual(PartitionMetrics.todoContentHeight(count: -3), 120, accuracy: 0.001)
+        // 默认高度 200：至少能看到 4 行待办
+        XCTAssertLessThanOrEqual(PartitionMetrics.headerHeight + PartitionMetrics.todoContentHeight(count: 4), 200)
 
         // 区分未完成与已完成（折叠/展开）
-        // 折叠态：固定开销 (63) + 2 项未完成 (56) + 已完成分组头 (26) = 145
-        XCTAssertEqual(PartitionMetrics.todoContentHeight(uncompletedCount: 2, completedCount: 3, isCompletedCollapsed: true), 145, accuracy: 0.001)
-        // 展开态：固定开销 (63) + 2 项未完成 (56) + 已完成分组头 (26) + 3 项已完成 (84) = 229
-        XCTAssertEqual(PartitionMetrics.todoContentHeight(uncompletedCount: 2, completedCount: 3, isCompletedCollapsed: false), 229, accuracy: 0.001)
+        // 折叠态：固定开销 (52) + 2 项未完成 (44) + 已完成分组头 (22) = 118
+        XCTAssertEqual(PartitionMetrics.todoContentHeight(uncompletedCount: 2, completedCount: 3, isCompletedCollapsed: true), 118, accuracy: 0.001)
+        // 展开态：固定开销 (52) + 2 项未完成 (44) + 已完成分组头 (22) + 3 项已完成 (66) = 184
+        XCTAssertEqual(PartitionMetrics.todoContentHeight(uncompletedCount: 2, completedCount: 3, isCompletedCollapsed: false), 184, accuracy: 0.001)
     }
 
     func testWindowHeightClamping() {
@@ -174,7 +178,7 @@ final class LayoutEngineTests: XCTestCase {
                        PartitionMetrics.minHeight, accuracy: 0.001)
         // 正常情况 = 标题栏 + 内容
         XCTAssertEqual(PartitionMetrics.windowHeight(contentHeight: 344, visibleScreenHeight: 1050),
-                       388, accuracy: 0.001)
+                       384, accuracy: 0.001)
         // 超出屏幕时被可用高度限制
         let tall = PartitionMetrics.windowHeight(contentHeight: 5000, visibleScreenHeight: 1050)
         XCTAssertEqual(tall, 990, accuracy: 0.001)
@@ -191,7 +195,7 @@ final class LayoutEngineTests: XCTestCase {
                                                      minimumHeight: 400), 400, accuracy: 0.001)
         // 内容本身已经高于下限 → 取内容高度，不受下限影响
         XCTAssertEqual(PartitionMetrics.windowHeight(contentHeight: 344, visibleScreenHeight: 1050,
-                                                     minimumHeight: 200), 388, accuracy: 0.001)
+                                                     minimumHeight: 200), 384, accuracy: 0.001)
         // 下限低于内置 minHeight(150) 时不生效：防止把分区压到画不下内容
         XCTAssertEqual(PartitionMetrics.windowHeight(contentHeight: 10, visibleScreenHeight: 1050,
                                                      minimumHeight: 100),
@@ -201,22 +205,31 @@ final class LayoutEngineTests: XCTestCase {
                                                      minimumHeight: 400), 400, accuracy: 0.001)
         // 省略 minimumHeight 时行为不变（缺省 = 内置 minHeight）
         XCTAssertEqual(PartitionMetrics.windowHeight(contentHeight: 344, visibleScreenHeight: 1050),
-                       388, accuracy: 0.001)
+                       384, accuracy: 0.001)
     }
 
     /// portal 的**列表视图**内容高度：一行一条，与网格「按 tile 宽换行」是两个口径。
     ///
     /// 自适应按错视图口径的后果很直观：30 个文件在列表里要 30 行，按网格（3 列）只会给 10 行。
     func testListContentHeight() {
-        XCTAssertEqual(PartitionMetrics.listRowHeight, 28, accuracy: 0.001)
-        // 工具栏 28 + 10 行 × 28 + 上下留白 20 = 328
-        XCTAssertEqual(PartitionMetrics.listContentHeight(count: 10), 328, accuracy: 0.001)
+        XCTAssertEqual(PartitionMetrics.listRowHeight, 22, accuracy: 0.001)
+        // 分隔线 1 + 底留白 6 + 工具栏与路径行 45 + 10 行 × 22 = 272
+        XCTAssertEqual(PartitionMetrics.listContentHeight(count: 10), 272, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(PartitionMetrics.headerHeight + PartitionMetrics.invoiceContentHeight(count: 4), 200)
+        // 「全部」下 3 张未报销 + 1 张已报销且折叠：3 行 + 分组头
+        XCTAssertEqual(
+            PartitionMetrics.invoiceContentHeight(unreimbursedCount: 3, reimbursedCount: 1, isReimbursedCollapsed: true),
+            PartitionMetrics.invoiceContentHeight(count: 3) + PartitionMetrics.invoiceReimbursedHeaderHeight,
+            accuracy: 0.001
+        )
+        XCTAssertEqual(PartitionMetrics.headerHeight + PartitionMetrics.notesContentHeight(text: "1\n2\n3\n4\n5\n6\n7\n8", width: 316), 199, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(PartitionMetrics.headerHeight + PartitionMetrics.notesContentHeight(text: "1\n2\n3\n4\n5\n6\n7\n8", width: 316), 200)
         // 空目录也要留出工具栏与留白
-        XCTAssertEqual(PartitionMetrics.listContentHeight(count: 0), 48, accuracy: 0.001)
+        XCTAssertEqual(PartitionMetrics.listContentHeight(count: 0), 52, accuracy: 0.001)
         // 负数是脏数据，不应产出负高度
-        XCTAssertEqual(PartitionMetrics.listContentHeight(count: -5), 48, accuracy: 0.001)
-        // 与网格的差异正是「必须按 viewMode 分派」的理由：同宽 316 → 3 列，
-        // 12 个条目网格只要 4 行，列表要 12 行。
+        XCTAssertEqual(PartitionMetrics.listContentHeight(count: -5), 52, accuracy: 0.001)
+        // 与网格的差异正是「必须按 viewMode 分派」的理由：同宽 316 → 4 列，
+        // 12 个条目网格只要 3 行，列表要 12 行。
         XCTAssertLessThan(PartitionMetrics.gridContentHeight(count: 12, width: 316),
                           PartitionMetrics.listContentHeight(count: 12))
     }

@@ -51,7 +51,7 @@ namespace DeskIsle.Services
                 double otherLeft = other.X;
                 double otherRight = other.X + other.Width;
                 double otherTop = other.Y;
-                double otherBottom = other.Y + (other.IsCollapsed ? 44.0 : other.Height);
+                double otherBottom = other.Y + (other.IsCollapsed ? PartitionMetrics.HeaderHeight : other.Height);
 
                 // 水平间距对齐 (Left to Right / Right to Left，含标准间距与无缝贴合)
                 if (Math.Abs(proposedX - (otherRight + LayoutEngine.Gap)) < SnapThreshold)

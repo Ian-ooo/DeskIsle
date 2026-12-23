@@ -48,29 +48,25 @@ namespace DeskIsle.Views
             int todoUncompleted = Model.Todos.Count(t => !t.Completed);
             int todoCompleted = Model.Todos.Count(t => t.Completed);
             string todoMode = Model.TodoFilterMode ?? "all";
-            if (todoMode == "active" || todoMode == "today") todoCompleted = 0;
-            if (todoMode == "high")
-            {
-                todoUncompleted = Model.Todos.Count(t => !t.Completed && t.Priority == "high");
-                todoCompleted = Model.Todos.Count(t => t.Completed && t.Priority == "high");
-            }
-            if (todoMode == "today")
-            {
-                todoUncompleted = Model.Todos.Count(t => !t.Completed && TodoDue.IsAttention(t.Due));
-            }
+            if (todoMode == "active") todoCompleted = 0;
+            if (todoMode == "completed") todoUncompleted = 0;
 
             double contentH = Model.Type switch
             {
-                "todo" => PartitionMetrics.TodoContentHeight(
-                    todoUncompleted,
-                    todoCompleted,
-                    Model.IsCompletedCollapsed),
+                "todo" => todoMode == "completed"
+                    ? PartitionMetrics.TodoContentHeight(todoCompleted)
+                    : PartitionMetrics.TodoContentHeight(
+                        todoUncompleted,
+                        todoCompleted,
+                        Model.IsCompletedCollapsed),
                 // 便签按**内容逐行**算（与 mac / Electron 同源的口径，见 Services/PartitionMetrics.cs）。
                 // ⚠️ 修复前这里是写死的 `Math.Clamp(180, 160, 600)` —— 一份 21 行的账号清单
                 // 点「自适应高度」永远只有 180 高，内容被裁掉大半，用户会认为该功能坏了。
                 "notes" => PartitionMetrics.NotesContentHeight(Model.NoteContent, Model.Width),
-                "portal" => PartitionMetrics.ListContentHeight(_entryCountProvider?.Invoke() ?? 0),
-                "invoice" => PartitionMetrics.InvoiceContentHeight(_entryCountProvider?.Invoke() ?? Model.Invoices?.Count ?? 0),
+                "portal" => Model.ViewMode == "list"
+                    ? PartitionMetrics.ListContentHeight(_entryCountProvider?.Invoke() ?? 0)
+                    : PartitionMetrics.GridContentHeight(_entryCountProvider?.Invoke() ?? 0),
+                "invoice" => InvoiceAutoFitHeight(),
                 _ => 120
             };
 
@@ -89,11 +85,11 @@ namespace DeskIsle.Views
             // ⚠️ 折叠态默认**保持折叠**：此前这里无条件写 `IsCollapsed = false`，
             // 于是跑一次「所有分区自适应高度」会把所有折叠中的分区一次性全部展开 ——
             // 折叠本来就是为了省地方。保持折叠时只更新「存储的展开高度」（下次展开即生效），
-            // 屏幕上的窗口仍是标题栏高度（44）；只有显式入口才顺势展开。
+            // 屏幕上的窗口仍是标题栏高度（40）；只有显式入口才顺势展开。
             bool wasCollapsed = Model.IsCollapsed;
             Model.Height = estHeight;
             if (wasCollapsed && expandIfCollapsed) Model.IsCollapsed = false;
-            ApplyCollapsedState();          // 折叠 → 44；展开 → estHeight（含缩放下限刷新）
+            ApplyCollapsedState();          // 折叠 → 40；展开 → estHeight（含缩放下限刷新）
 
             // ⚠️ 自适应后必须夹回本屏工作区（mac 的 `autoFitHeight` 有这一步，本端此前没有）：
             // 只改高度、不收位置的话，靠近底边的分区长高后下半截会掉到工作区外面。
@@ -143,6 +139,21 @@ namespace DeskIsle.Views
             //（DefaultPartitionWidth 不在预设表里，重映射本就不会命中，清标记纯为语义干净）
             Model.IsCustomWidth = false;
             AfterModelChanged();
+        }
+
+        double InvoiceAutoFitHeight()
+        {
+            string filter = Model.InvoiceFilter ?? "all";
+            var visible = InvoiceCatalog.Visible(Model.Invoices, filter, "", "date", Model.InvoiceSortOrder);
+            if (filter == "all")
+            {
+                int reimbursed = visible.Count(i => i.Reimbursed);
+                return PartitionMetrics.InvoiceContentHeight(
+                    visible.Count - reimbursed,
+                    reimbursed,
+                    Model.IsReimbursedCollapsed);
+            }
+            return PartitionMetrics.InvoiceContentHeight(visible.Count);
         }
 
     }

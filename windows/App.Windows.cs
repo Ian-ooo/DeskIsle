@@ -23,7 +23,7 @@ namespace DeskIsle
 
         private void InitWindows()
         {
-            // 1. 初始化顶部导航栏 —— 每台显示器一个
+            // 1. 初始化顶部导航栏 —— 只在主屏
             RebuildTopBars();
 
             // 2. 初始化各分区窗口
@@ -61,8 +61,8 @@ namespace DeskIsle
         }
 
         /// <summary>
-        /// 按当前显示器集合重建顶栏：每屏一个实例，各顶栏只控制本屏分区。
-        /// 顶栏回调统一按「该顶栏所属显示器」路由。
+        /// 重建顶栏。只在主屏创建；副屏不留导航栏。
+        /// 顶栏回调按主屏路由。
         /// </summary>
         private void RebuildTopBars()
         {
@@ -75,7 +75,7 @@ namespace DeskIsle
             foreach (var screen in MonitorService.AllScreens())
             {
                 var sid = MonitorService.DeviceIdOf(screen);
-                // 每块显示器按**自己的**显隐设置决定是否创建顶栏
+                // 只有主屏、且主屏设置为显示时才创建顶栏
                 if (!_config.ShowTopBarFor(sid)) continue;
                 var bar = CreateTopBar(screen);
                 bar.Show();
@@ -109,23 +109,14 @@ namespace DeskIsle
             foreach (var model in _config.Partitions)
             {
                 var win = new PartitionWindow(model, _config);
-                // 先建立窗口句柄，才能查到它落在哪块显示器上（未显示时按 Left/Top 判定所在屏）
                 _ = new WindowInteropHelper(win).EnsureHandle();
-                // 旧配置迁移：缺少所属显示器时按当前位置补上（运行时字段）。
-                // 稳定键只补「坐标确实落在该屏上」的 —— 重启后 DeviceName 重排时，
-                // 分区坐标可能指向的是另一块屏，碰巧同号不该被坐实成归属。
-                if (string.IsNullOrEmpty(model.ScreenId))
-                {
-                    model.ScreenId = MonitorService.DeviceIdOf(win.CurrentScreen);
-                }
-                if (string.IsNullOrEmpty(model.ScreenKey))
-                {
-                    var scr = win.CurrentScreen;
-                    if (PositionNearScreen(model, MonitorService.WorkingAreaDIP(scr, win)))
-                    {
-                        model.ScreenKey = MonitorService.StableKeyOf(scr);
-                    }
-                }
+                // 分区只住在主屏。副屏上的旧坐标先夹回来，再改归属。
+                var primary = MonitorService.PrimaryScreen();
+                MonitorService.ClampToPrimary(win);
+                model.ScreenId = MonitorService.DeviceIdOf(primary);
+                model.ScreenKey = MonitorService.StableKeyOf(primary);
+                model.X = win.Left;
+                model.Y = win.Top;
                 _partitionWindows.Add(win);
                 // 按分区所在显示器的显隐态决定是否显示（多屏下每屏独立）；
                 // 被标题栏「关闭」单独隐藏的分区也保持隐藏。

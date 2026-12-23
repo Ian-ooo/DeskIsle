@@ -15,6 +15,7 @@ namespace DeskIsle.Views
         private readonly Config? _config;
         private string _selectedType = "portal";
         private string _selectedFolder = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+        private string _invoiceFolder = "";
         private string _lastDefaultTitle = "映射文件夹";
 
         public NewPartitionDialog(Config? config = null)
@@ -47,7 +48,7 @@ namespace DeskIsle.Views
             if (TypePortal.IsChecked == true) SetType("portal", "📁", "映射文件夹");
             else if (TypeTodo.IsChecked == true) SetType("todo", "✅", "待办清单");
             else if (TypeNotes.IsChecked == true) SetType("notes", "📝", "随手便签");
-            else if (TypeInvoice.IsChecked == true) SetType("invoice", "🧾", "本月发票");
+            else if (TypeInvoice.IsChecked == true) SetType("invoice", "🧾", "发票归档");
         }
 
         private void SetType(string type, string icon, string defaultLabel)
@@ -56,7 +57,7 @@ namespace DeskIsle.Views
             // XAML 里「映射」默认选中。加载 BAML 时会先挂上 Checked，再写入 IsChecked，
             // 于是 Type_Checked 在名称框、图标前缀创建之前就进来了。
             // 这里直接摸 TitleTextBox 会抛空引用，进程没有接住，表现为一点「新建分区」就退出。
-            if (TitleIconPrefix == null || TitleTextBox == null || FolderRow == null)
+            if (TitleIconPrefix == null || TitleTextBox == null || FolderRow == null || InvoiceFolderRow == null)
                 return;
 
             TitleIconPrefix.Text = icon + " ";
@@ -69,6 +70,11 @@ namespace DeskIsle.Views
 
             bool needsFolder = (type == "portal");
             FolderRow.Visibility = needsFolder ? Visibility.Visible : Visibility.Collapsed;
+            InvoiceFolderRow.Visibility = type == "invoice" ? Visibility.Visible : Visibility.Collapsed;
+            if (type != "invoice") _invoiceFolder = "";
+            InvoiceFolderPathPreview.Text = string.IsNullOrWhiteSpace(_invoiceFolder)
+                ? "未选择时使用应用默认目录"
+                : _invoiceFolder;
 
             ValidateForm();
         }
@@ -108,17 +114,28 @@ namespace DeskIsle.Views
 
         private void SelectFolder_Click(object sender, RoutedEventArgs e)
         {
+            bool invoice = _selectedType == "invoice";
             using var fbd = new System.Windows.Forms.FolderBrowserDialog
             {
-                Description = "选择映射文件夹",
+                Description = invoice ? "选择发票归档文件夹" : "选择映射文件夹",
                 UseDescriptionForTitle = true,
-                SelectedPath = _selectedFolder
+                SelectedPath = invoice
+                    ? (string.IsNullOrWhiteSpace(_invoiceFolder) ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : _invoiceFolder)
+                    : _selectedFolder
             };
 
             if (fbd.ShowDialog() == System.Windows.Forms.DialogResult.OK)
             {
-                _selectedFolder = fbd.SelectedPath;
-                FolderPathPreview.Text = _selectedFolder;
+                if (invoice)
+                {
+                    _invoiceFolder = fbd.SelectedPath;
+                    InvoiceFolderPathPreview.Text = _invoiceFolder;
+                }
+                else
+                {
+                    _selectedFolder = fbd.SelectedPath;
+                    FolderPathPreview.Text = _selectedFolder;
+                }
                 ValidateForm();
             }
         }
@@ -173,7 +190,8 @@ namespace DeskIsle.Views
                 // 取 max 而非直接用默认高度：用户把「最小高度」抬到默认高度之上时，
                 // 新建分区若仍按默认高度生成，一落地就违反自己的下限设定。
                 Height = initialHeight,
-                FolderPath = (_selectedType == "portal") ? _selectedFolder : null,
+                FolderPath = _selectedType == "portal" ? _selectedFolder
+                    : (_selectedType == "invoice" && !string.IsNullOrWhiteSpace(_invoiceFolder) ? _invoiceFolder : null),
                 Invoices = _selectedType == "invoice" ? new System.Collections.Generic.List<InvoiceItem>() : null,
                 InvoiceFilter = _selectedType == "invoice" ? "all" : null,
                 InvoiceSortBy = _selectedType == "invoice" ? "date" : null,

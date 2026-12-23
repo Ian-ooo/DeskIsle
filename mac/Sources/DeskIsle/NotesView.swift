@@ -25,32 +25,11 @@ struct NotesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                if text.isEmpty && !cursorInside {
-                    Text("写点什么")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.tertiary)
-                        .padding(.leading, 8)
-                        .padding(.top, 4)
-                        .allowsHitTesting(false)
-                }
-                NotesTextEditor(text: $text, onCursorInsideChange: { cursorInside = $0 },
-                                linksEnabled: !contentObscured) {
-                    AppDelegate.shared?.updateNote(id, text)
-                }
-            }
-            .padding(4)
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(isTargeted ? Color.orange : Color.clear, lineWidth: 2)
-            )
-
             HStack(spacing: 8) {
-                Spacer()
                 Text("\(text.count) 字符 · \(lineCount) 行")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary.opacity(0.8))
-
+                Spacer(minLength: 0)
                 if !text.isEmpty {
                     Button {
                         exportNote()
@@ -70,9 +49,33 @@ struct NotesView: View {
                     .help("导出为文本文档 (.txt)")
                 }
             }
-            .padding(.trailing, 8)
-            .padding(.bottom, 2)
+            .padding(.horizontal, 8)
+            .frame(height: PartitionMetrics.notesStatusHeight)
+
+            Divider().opacity(0.5)
+            Color.clear.frame(height: PartitionMetrics.chromeSecondRowGap)
+
+            ZStack(alignment: .topLeading) {
+                if text.isEmpty && !cursorInside {
+                    Text("写点什么")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.tertiary)
+                        .padding(.leading, 6)
+                        .padding(.top, 0)
+                        .allowsHitTesting(false)
+                }
+                NotesTextEditor(text: $text, onCursorInsideChange: { cursorInside = $0 },
+                                linksEnabled: !contentObscured) {
+                    AppDelegate.shared?.updateNote(id, text)
+                }
+            }
+            .padding(.horizontal, 2)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(isTargeted ? Color.orange : Color.clear, lineWidth: 2)
+            )
         }
+        .padding(.bottom, PartitionMetrics.contentInset)
         .contextMenu {
             Button("拷贝全文") {
                 copyAll()
@@ -180,6 +183,17 @@ private struct NotesTextEditor: NSViewRepresentable {
         textView.linksEnabled = linksEnabled
         textView.delegate = context.coordinator
         textView.font = NSFont.systemFont(ofSize: 13)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.minimumLineHeight = PartitionMetrics.notesLineHeight
+        paragraph.maximumLineHeight = PartitionMetrics.notesLineHeight
+        paragraph.lineSpacing = 0
+        paragraph.paragraphSpacing = 0
+        textView.defaultParagraphStyle = paragraph
+        textView.typingAttributes = [
+            .font: NSFont.systemFont(ofSize: 13),
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: paragraph
+        ]
         textView.textColor = NSColor.labelColor
         textView.backgroundColor = .clear
         textView.drawsBackground = false
@@ -192,7 +206,7 @@ private struct NotesTextEditor: NSViewRepresentable {
         if #available(macOS 14.0, *) {
             textView.insertionPointColor = .textInsertionPointColor
         }
-        textView.textContainerInset = NSSize(width: 4, height: 4)
+        textView.textContainerInset = NSSize(width: 4, height: 0)
         textView.autoresizingMask = [.width]
         textView.isHorizontallyResizable = false
         textView.isVerticallyResizable = true
@@ -246,6 +260,7 @@ private struct NotesTextEditor: NSViewRepresentable {
             isUpdating = true
             parent.text = tv.string
             parent.onCommit()
+            applyLineHeight(in: tv)
             detectLinks(in: tv)
             isUpdating = false
         }
@@ -254,8 +269,18 @@ private struct NotesTextEditor: NSViewRepresentable {
             guard let tv = textView else { return }
             isUpdating = true
             tv.string = newText
+            applyLineHeight(in: tv)
             detectLinks(in: tv)
             isUpdating = false
+        }
+
+        func applyLineHeight(in tv: NSTextView) {
+            guard let storage = tv.textStorage, let paragraph = tv.defaultParagraphStyle else { return }
+            let full = NSRange(location: 0, length: storage.length)
+            guard full.length > 0 else { return }
+            storage.beginEditing()
+            storage.addAttribute(.paragraphStyle, value: paragraph, range: full)
+            storage.endEditing()
         }
 
         func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {

@@ -132,7 +132,7 @@ namespace DeskIsle.Views
         private void SizeToFit(int pixelW, int pixelH)
         {
             Rect area;
-            try { area = MonitorService.WorkingAreaDIP(MonitorService.ScreenUnderCursor(), this); }
+            try { area = MonitorService.WorkingAreaDIP(MonitorService.PrimaryScreen(), this); }
             catch { area = SystemParameters.WorkArea; }
 
             if (pixelW <= 0 || pixelH <= 0)

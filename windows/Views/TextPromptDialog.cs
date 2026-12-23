@@ -160,6 +160,7 @@ namespace DeskIsle.Views
         public static string? Prompt(string title, string prompt, string initial = "", string confirmLabel = "确定")
         {
             var dlg = new TextPromptDialog(title, prompt, initial, confirmLabel);
+            MonitorService.CenterOnPrimary(dlg);
             return dlg.ShowDialog() == true ? dlg._result : null;
         }
 
@@ -264,6 +265,7 @@ namespace DeskIsle.Views
                 dlg.DialogResult = false;
                 dlg.Close();
             };
+            MonitorService.CenterOnPrimary(dlg);
             return dlg.ShowDialog() == true ? result : null;
         }
     }

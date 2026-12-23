@@ -30,7 +30,8 @@ extension AppDelegate {
         topBars.removeAll()
         orphanedPartitions.removeAll()
 
-        let fallback = referenceScreen()
+        claimPrimaryOwnership()
+        let fallback = primaryScreen()
 
         for p in config.partitions {
             guard let id = p["id"] as? String else { continue }
@@ -63,30 +64,9 @@ extension AppDelegate {
         stableScreenFrames = lastObservedFrames
     }
 
-    /// 解析分区的归属屏。
-    ///
-    /// - 有稳定键：键对应的屏在线 → 就是它；不在线 → 寄放（`orphan = true`）。
-    /// - 没有稳定键（v3 及更早的配置，或迁移被推迟）：按运行时数字 ID 找 ——
-    ///   这是旧行为，`Config.ensureScreenKeys()` 会在屏幕枚举齐后把归属补成稳定键。
-    func resolveHome(forPartition id: String, fallback: NSScreen) -> (screen: NSScreen, orphan: Bool) {
-        if let key = config.screenKey(of: id) {
-            if let home = ScreenIdentity.screen(forKey: key) { return (home, false) }
-            return (temporaryScreen(for: id, fallback: fallback), true)
-        }
-        if let sid = config.screenId(of: id), let s = screen(id: sid) { return (s, false) }
-        return (fallback, false)
-    }
-
-    /// 归属屏不在线时，临时把分区摆在哪块屏：按「越界最少」挑（判据同迁移，见 `ScreenKeyMigration`）。
-    /// 只影响这一帧的窗口位置，不进配置。
-    func temporaryScreen(for id: String, fallback: NSScreen) -> NSScreen {
-        let decision = ScreenKeyMigration.decide(
-            x: config.num("x", of: id), y: config.num("y", of: id),
-            width: config.num("width", of: id), height: config.num("height", of: id),
-            preferredKey: nil,
-            candidates: NSScreen.screens.map(ScreenIdentity.geometry(for:)))
-        if let key = decision?.match.screen.key, let s = ScreenIdentity.screen(forKey: key) { return s }
-        return fallback
+    /// 分区只建在主屏上。
+    func resolveHome(forPartition _: String, fallback _: NSScreen) -> (screen: NSScreen, orphan: Bool) {
+        (primaryScreen(), false)
     }
 
     /// 把一个窗口矩形夹进指定屏的可用区。**只用于寄放显示，绝不写回配置**。
@@ -180,11 +160,10 @@ extension AppDelegate {
         }
     }
 
-    /// 按当前显示器集合重建顶栏：**每台显示器一个**，各自只控制本屏分区。
+    /// 重建顶栏。只在主屏创建；副屏不留导航栏。
     func rebuildTopBars() {
         for (_, tb) in topBars { tb.close() }
         topBars.removeAll()
-        // 每块显示器按其自身的显隐设置决定是否创建顶栏
         for screen in NSScreen.screens where config.showTopBar(forScreen: screen.displayID) {
             topBars[screen.displayID] = makeTopBar(for: screen)
         }
@@ -209,9 +188,8 @@ extension AppDelegate {
     }
 
     /// 解析目标屏幕：显式传入的 ID 优先，否则用光标所在屏。
-    func resolvedScreen(_ id: CGDirectDisplayID?) -> NSScreen {
-        if let id, let s = screen(id: id) { return s }
-        return activeScreen()
+    func resolvedScreen(_: CGDirectDisplayID?) -> NSScreen {
+        primaryScreen()
     }
 
     func showAll() {
@@ -238,7 +216,13 @@ extension AppDelegate {
         let id = panel.partitionID
         // 锁定分区不写位置、不吸附
         guard !isLocked(id) else { return }
-        let screen = panel.screen ?? referenceScreen()
+        let primary = primaryScreen()
+        if panel.screen?.displayID != primary.displayID {
+            isProgrammaticMove = true
+            panel.applyFramePreservingIntent(placePreservingSize(panel.frame, on: primary))
+            isProgrammaticMove = false
+        }
+        let screen = panel.screen ?? primary
         let f = panel.frame
         // 窗口原生坐标 → 屏幕相对坐标（左上原点）
         let topY = screen.frame.origin.y + screen.frame.height - f.origin.y - f.height

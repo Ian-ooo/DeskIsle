@@ -6,16 +6,16 @@ import DeskIsleLayout
 // 把每个分区窗口看成自上而下固定的三段，而不是「一个随窗口高度伸缩的 VStack」：
 //
 //   ┌───────────────────────────┐  ← 顶部圆角（恒定，A 的顶边永远在这里）
-//   │ A  顶部工具栏               │  44pt，所有分区都有，展开/收缩**始终不动**
+//   │ A  顶部工具栏               │  40pt，所有分区都有，展开/收缩**始终不动**
 //   ├───────────────────────────┤  1pt 分隔线
-//   │ B  快捷操作栏               │  仅「映射文件夹 / 代办清单」有
-//   │ C  分区内容展示             │  随手便签没有 B，直接是 C
+//   │ B  快捷操作栏               │  映射文件夹 / 代办清单 / 发票归档 / 随手便签都有
+//   │ C  分区内容展示             │  随手便签的 B 是字数统计和导出
 //   └───────────────────────────┘  ← 底部圆角（跟着当前可见底边走）
 //
 // 组合规则：
 //   - 映射文件夹 (portal) = A + B + C
 //   - 代办清单   (todo)   = A + B + C
-//   - 随手便签   (notes)  = A + C
+//   - 随手便签   (notes)  = A + B + C
 //
 // 关键结构性约束（之前反复出问题的根源都在这里）：
 //   1. **A 的几何绝对固定**：不参与任何动画、不读窗口可用高度、不随内容插拔重排。
@@ -32,14 +32,14 @@ import DeskIsleLayout
 //        中间态：底边跟着裁切位置平滑下移，圆角一路跟随，不会先方后圆。
 //
 // 展开/收缩动效因此只有一条：AppKit 窗口高度按 PeekMotion 曲线在
-// A（44pt）↔ 展开态总高度之间变化。SwiftUI 侧零动画事务、零布局插值，
+// A（40pt）↔ 展开态总高度之间变化。SwiftUI 侧零动画事务、零布局插值，
 // B+C 只是被外层圆角形状逐帧揭示 —— 与随手便签的 NSScrollView
 // 「文档尺寸固定、窗口只做揭示」是同一套口径，三种类型自然表现一致。
 //
 // SwiftUI 侧实现约束（见 PartitionView.swift）：
 //   - 根视图用 GeometryReader 当「裁切窗口」：它的尺寸严格等于宿主 proposal（窗口
 //     可见高度）。ZStack / VStack 会取子视图的 ideal 尺寸（展开态高度），那样
-//     NSHostingView 会把整块内容在 44pt 的 bounds 里居中，折叠态看到的就成了
+//     NSHostingView 会把整块内容在 40pt 的 bounds 里居中，折叠态看到的就成了
 //     内容中段、圆角也跑到看不见的两端 —— 这是三段式落地时最容易踩的坑；
 //   - GeometryReader 的 geo.size.height **只用于外层形状/背景/描边/裁切**，
 //     绝不作为内容布局输入；内部 A+分隔线+B+C 用固定 expandedHeight 一次布局，
@@ -62,10 +62,10 @@ enum PartitionSections {
     static let dividerHeight: CGFloat = 1
 
     /// 是否存在 B 快捷操作栏。
-    /// portal：排序/搜索/新建/刷新/在访达打开；todo：添加输入框 + 筛选栏。
-    /// notes 没有 B，内容区从 A 下方直接开始。
+    /// portal：排序/搜索/新建/刷新/在访达打开；todo：添加输入框 + 筛选栏；
+    /// notes：字数统计与导出。
     static func hasQuickBar(type: String) -> Bool {
-        type == "portal" || type == "todo" || type == "invoice"
+        type == "portal" || type == "todo" || type == "invoice" || type == "notes"
     }
 
     /// 该分区由哪几段组成（用于文档/口径核对，渲染由 PartitionView 分派）。

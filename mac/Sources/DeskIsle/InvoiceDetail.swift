@@ -3,7 +3,7 @@ import AppKit
 import PDFKit
 import DeskIsleCore
 
-/// 发票详情：原件预览 + 可改的抬头、金额、日期、报销标记。
+/// 发票详情：原件预览 + 可改的发票号码、抬头、金额、日期、报销标记。
 final class InvoiceDetailController {
     static let shared = InvoiceDetailController()
     private var panel: NSPanel?
@@ -15,7 +15,7 @@ final class InvoiceDetailController {
             self?.panel = nil
         }
         let hosting = NSHostingView(rootView: view)
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 420),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 470),
                             styleMask: [.titled, .closable, .fullSizeContentView],
                             backing: .buffered, defer: false)
         panel.title = "发票详情"
@@ -27,6 +27,11 @@ final class InvoiceDetailController {
         NSApp.activate(ignoringOtherApps: true)
         self.panel = panel
     }
+
+    func closeIfShowing(invoiceID: String) {
+        panel?.close()
+        panel = nil
+    }
 }
 
 struct InvoiceDetailView: View {
@@ -35,6 +40,7 @@ struct InvoiceDetailView: View {
     @ObservedObject var config: Config
     let onClose: () -> Void
 
+    @State private var invoiceNumber = ""
     @State private var title = ""
     @State private var amount = ""
     @State private var date = ""
@@ -59,7 +65,7 @@ struct InvoiceDetailView: View {
                 .frame(width: 260)
         }
         .padding(16)
-        .frame(minWidth: 640, minHeight: 420)
+        .frame(minWidth: 640, minHeight: 470)
         .onAppear(perform: load)
     }
 
@@ -82,9 +88,10 @@ struct InvoiceDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("发票详情")
                 .font(.system(size: 15, weight: .semibold))
-            Text("识别结果是草稿，三项都可以改，对不上就手填。")
+            Text("识别结果是草稿，发票号码、抬头、金额和日期都可以改，对不上就手填。")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
+            field("发票号码", text: $invoiceNumber)
             field("抬头", text: $title)
             field("金额", text: $amount)
             field("日期", text: $date)
@@ -97,13 +104,17 @@ struct InvoiceDetailView: View {
                 Button("复制文件") {
                     AppDelegate.shared?.copyInvoiceFile(partitionID, invoiceID: invoiceID)
                 }
+                Button("删除") {
+                    AppDelegate.shared?.confirmDeleteInvoice(partitionID, invoiceID: invoiceID)
+                }
                 Spacer()
                 Button("取消", action: onClose)
                 Button("保存") {
-                    AppDelegate.shared?.updateInvoice(partitionID, invoiceID: invoiceID,
-                                                      title: title, amountText: amount,
-                                                      date: date, reimbursed: reimbursed)
-                    onClose()
+                    let saved = AppDelegate.shared?.updateInvoice(partitionID, invoiceID: invoiceID,
+                                                                  invoiceNumber: invoiceNumber,
+                                                                  title: title, amountText: amount,
+                                                                  date: date, reimbursed: reimbursed) ?? false
+                    if saved { onClose() }
                 }
                 .keyboardShortcut(.defaultAction)
             }
@@ -127,6 +138,7 @@ struct InvoiceDetailView: View {
 
     private func load() {
         guard let item else { return }
+        invoiceNumber = (item["invoiceNumber"] as? String) ?? ""
         title = (item["title"] as? String) ?? ""
         if let value = InvoiceCatalog.amountValue(item["amount"]) {
             amount = String(format: "%.2f", value)
@@ -134,7 +146,7 @@ struct InvoiceDetailView: View {
             amount = ""
         }
         date = (item["date"] as? String) ?? ""
-        reimbursed = (item["reimbursed"] as? Bool) ?? false
+        reimbursed = InvoiceCatalog.isReimbursed(item)
         draft = (item["recognitionDraft"] as? Bool) ?? false
     }
 }

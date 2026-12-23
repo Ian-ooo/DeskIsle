@@ -26,29 +26,29 @@ namespace DeskIsle.Services
     public static class PartitionMetrics
     {
         /// <summary>分区标题栏高度（折叠态窗口高度也是它）。</summary>
-        public const double HeaderHeight = 44;
+        public const double HeaderHeight = 40;
 
         /// <summary>分区最小高度。</summary>
         public const double MinHeight = 140;
 
         // ── 待办（todo）度量 ──────────────────────────────────────────────
         // 按 Controls/TodoView.xaml 推算：
-        // - 顶部输入框行（Border Padding 4×2 + TextBox 16 + Border 2 + Margin 4）≈ 30
-        // - 筛选栏（StackPanel Margin + RadioButton 18 + Margin 2）≈ 24
-        // - ScrollViewer 留白（Margin 8,2,8,4）≈ 6
-        // 固定开销 TodoChromeHeight = 30 + 24 + 6 = 60
-        // 条目 ItemBorder（内容 16~18 + Padding 4×2 + Margin 2×2 + Border 2 ⇒ 30）
-        // 折叠分组条「已完成 (N)」：26
+        // - 顶部输入框行（Border Padding 3×2 + TextBox 16 + Border 2 + Margin 2）≈ 26
+        // - 筛选栏（StackPanel Margin + RadioButton 16 + Margin 2）≈ 20
+        // - ScrollViewer 留白（Margin 6,1,6,2）≈ 3
+        // 固定开销 TodoChromeHeight = 26 + 1 + 20 + 3 = 50
+        // 条目 ItemBorder（内容 16 + Padding 2×2 + Margin 1×2 + Border 2 ⇒ 22）
+        // 折叠分组条「已完成 (N)」：22
         // 空状态占位高度：64
 
-        /// <summary>顶部输入行 + 筛选栏 + 列表外边距固定总高度。</summary>
-        public const double TodoChromeHeight = 60;
+        /// <summary>顶部输入行 + 分割线 + 筛选栏 + 列表外边距固定总高度。</summary>
+        public const double TodoChromeHeight = 54;
 
-        /// <summary>待办单条目高度（Border 30px）。</summary>
-        public const double TodoRowHeight = 30;
+        /// <summary>待办单条目高度。12px 文字，行高贴近字高。</summary>
+        public const double TodoRowHeight = 22;
 
         /// <summary>折叠的「已完成 (N)」分组头高度。</summary>
-        public const double TodoCompletedHeaderHeight = 26;
+        public const double TodoCompletedHeaderHeight = 22;
 
         /// <summary>空状态占位高度。</summary>
         public const double TodoEmptyContentHeight = 64;
@@ -85,25 +85,27 @@ namespace DeskIsle.Services
 
         // ── 目录类（portal）度量 ─────────────────────
         //
-        // 按 <c>Controls/PortalView.xaml</c> 推算：面包屑行（≈20 + Margin 4）+ 工具栏行（24 + Margin 6）
-        // + 条目行（内容 16 + Padding 4×2 + Margin 2×2 ⇒ 28）+ 外层 Grid 下 Margin 8。
-        //
-        // ⚠️ **本端目前只有列表一种条目布局**（「网格」按钮只切换字形，不改 ItemsPanel），
-        // 所以是「一行一条」；mac 的 <c>gridContentHeight</c> 会按 tile 宽算每行列数，
-        // 两端行数不同是**布局差异**而非口径差异 —— 别把 mac 的 gridTileWidth 抄过来。
-        //
-        // ⚠️ 也因此：mac 的 AutoFit **必须按 viewMode 分派**（grid 用 gridContentHeight、
-        // list 用 listContentHeight），本端则恒定用列表口径。若将来本端引入真正的网格布局，
-        // 记得同步加分派 —— 否则网格下会按列表行数算，高度差好几倍。
+        // 按 <c>Controls/PortalView.xaml</c> 推算：工具栏行 19 + Margin 3 + 路径行 19 + Margin 4
+        // + 外层 Grid 上 Margin 3 下 Margin 6。路径行始终显示当前目录。
+        // 网格模式按 4 列排，单格高 46 + 上下间距。
 
-        /// <summary>目录类分区的面包屑 + 工具条总高。</summary>
+        /// <summary>目录类分区的工具条 + 路径行总高。</summary>
         public const double ListChromeHeight = 54;
 
         /// <summary>目录类分区单条目行高。</summary>
-        public const double ListRowHeight = 28;
+        public const double ListRowHeight = 22;
 
-        /// <summary>目录类分区底部留白（外层 Grid 的 Margin 下 8）。</summary>
-        public const double ListBottomPadding = 8;
+        /// <summary>目录类分区底部留白（外层 Grid 的 Margin 下 4）。</summary>
+        public const double ListBottomPadding = 4;
+
+        public const double GridRowHeight = 48;
+        public const int GridColumns = 4;
+
+        public static double GridContentHeight(int count)
+        {
+            int rows = (int)Math.Ceiling(Math.Max(0, count) / (double)GridColumns);
+            return ListChromeHeight + rows * GridRowHeight + ListBottomPadding;
+        }
 
         /// <summary>目录类分区**内容区**高度（不含标题栏）。</summary>
         public static double ListContentHeight(int count)
@@ -111,15 +113,38 @@ namespace DeskIsle.Services
             return ListChromeHeight + Math.Max(0, count) * ListRowHeight + ListBottomPadding;
         }
 
-        public const double InvoiceChromeHeight = 78;
-        public const double InvoiceRowHeight = 44;
+        public const double ContentInset = 6;
+        public const double InvoiceChromeHeight = 51;
+        public const double InvoiceDateColumnWidth = 48;
+        public const double InvoiceAmountColumnWidth = 80;
+        public const double InvoiceActionColumnWidth = 16;
+        public const double InvoiceRowHeight = 22;
+        public const double InvoiceReimbursedHeaderHeight = 22;
         public const double InvoiceEmptyContentHeight = 64;
 
         public static double InvoiceContentHeight(int count)
         {
-            int c = Math.Max(0, count);
-            if (c == 0) return InvoiceChromeHeight + InvoiceEmptyContentHeight;
-            return InvoiceChromeHeight + c * InvoiceRowHeight;
+            return InvoiceContentHeight(count, 0, true);
+        }
+
+        public static double InvoiceContentHeight(int unreimbursedCount, int reimbursedCount, bool isReimbursedCollapsed)
+        {
+            int unc = Math.Max(0, unreimbursedCount);
+            int re = Math.Max(0, reimbursedCount);
+            if (unc == 0 && re == 0)
+            {
+                return 2 * ContentInset + InvoiceChromeHeight + InvoiceEmptyContentHeight;
+            }
+            double body = unc * InvoiceRowHeight;
+            if (re > 0)
+            {
+                body += InvoiceReimbursedHeaderHeight;
+                if (!isReimbursedCollapsed)
+                {
+                    body += re * InvoiceRowHeight;
+                }
+            }
+            return 2 * ContentInset + InvoiceChromeHeight + body;
         }
 
         /// <summary>
@@ -171,11 +196,11 @@ namespace DeskIsle.Services
         /// <summary>便签行高：12px Segoe UI ≈ 16。</summary>
         public const double NotesLineHeight = 16;
 
-        /// <summary>便签文本**每侧**留白：Grid 8 + TextBox Padding 8 + Border 1。</summary>
-        public const double NotesSidePadding = 17;
+        /// <summary>便签文本**每侧**留白：Grid 6 + TextBox Padding 6 + Border 1。</summary>
+        public const double NotesSidePadding = 13;
 
-        /// <summary>便签文本上下留白：Grid 上 4 / 下 8 + Padding 16 + Border 2。</summary>
-        public const double NotesVerticalPadding = 30;
+        /// <summary>便签固定高度：第二行状态栏 20 + 底留白与内边距。</summary>
+        public const double NotesVerticalPadding = 32;
 
         /// <summary>12px Segoe UI 下的**半角**字符平均宽度。</summary>
         public const double NotesHalfWidth = 6.6;

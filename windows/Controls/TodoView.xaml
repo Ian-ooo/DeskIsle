@@ -8,33 +8,18 @@
              AllowDrop="True" Drop="UserControl_Drop" DragOver="UserControl_DragOver">
     <UserControl.Resources>
         <DataTemplate x:Key="TodoItemTemplate">
-            <Border x:Name="ItemBorder" Background="{DynamicResource SubtleFillBrush}" CornerRadius="6" Margin="0,2,0,2" Padding="6,4"
+            <Border x:Name="ItemBorder" Background="{DynamicResource SubtleFillBrush}" CornerRadius="6" Margin="0,0,0,0" Padding="6,2" MinHeight="22"
                     BorderThickness="1" BorderBrush="Transparent"
                     AllowDrop="True"
                     PreviewMouseLeftButtonDown="ItemBorder_PreviewMouseLeftButtonDown"
                     PreviewMouseMove="ItemBorder_PreviewMouseMove"
                     DragOver="ItemBorder_DragOver"
                     DragLeave="ItemBorder_DragLeave"
-                    Drop="ItemBorder_Drop">
+                    Drop="ItemBorder_Drop"
+                    ContextMenuOpening="TodoContextMenu_Opening">
                 <Border.ContextMenu>
                     <ContextMenu>
-                        <MenuItem Header="切换完成状态" Click="ContextMenuToggle_Click"/>
-                        <MenuItem Header="设置日期">
-                            <MenuItem Header="今天" Click="ContextMenuDueToday_Click"/>
-                            <MenuItem Header="明天" Click="ContextMenuDueTomorrow_Click"/>
-                            <MenuItem Header="选择日期…" Click="ContextMenuPickDue_Click"/>
-                            <MenuItem Header="清除日期" Click="ContextMenuClearDue_Click"/>
-                        </MenuItem>
-                        <MenuItem Header="设置优先级">
-                            <MenuItem Header="🔴 高优先级" Click="ContextMenuSetHighPriority_Click"/>
-                            <MenuItem Header="🟠 中优先级" Click="ContextMenuSetMediumPriority_Click"/>
-                            <MenuItem Header="⚪ 低优先级" Click="ContextMenuSetLowPriority_Click"/>
-                        </MenuItem>
-                        <MenuItem Header="编辑待办" Click="ContextMenuEdit_Click"/>
-                        <Separator/>
                         <MenuItem Header="清除已完成待办" Click="ClearCompleted_Click"/>
-                        <Separator/>
-                        <MenuItem Header="删除该条" Click="DeleteTodo_Click"/>
                     </ContextMenu>
                 </Border.ContextMenu>
                 <Grid>
@@ -151,31 +136,29 @@
         </Grid.RowDefinitions>
 
         <!-- Input Box + Filter Bar (固定在顶部，与 mac 对齐) -->
-        <StackPanel Grid.Row="0" Margin="8,4,8,2">
-            <Border Padding="6,4" Background="{DynamicResource FieldBackgroundBrush}" CornerRadius="6" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xE710;" FontFamily="{StaticResource FluentIconFont}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <TextBox x:Name="InputBox" Grid.Column="1" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" 
-                             VerticalAlignment="Center" KeyDown="InputBox_KeyDown"/>
-                    <!-- 清除已完成按钮 -->
-                    <Button x:Name="ClearCompletedBtn" Grid.Column="2" Style="{StaticResource FluentSubtleBtnStyle}" 
-                            Content="&#xE894;" FontSize="10" Width="20" Height="20" Margin="4,0,0,0" 
-                            VerticalAlignment="Center" Click="ClearCompleted_Click" ToolTip="清除已完成待办" Visibility="Collapsed"/>
-                </Grid>
-            </Border>
+        <StackPanel Grid.Row="0" Margin="6,3,6,5">
+            <Grid Margin="2,0,2,0" Height="20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="&#xE710;" FontFamily="{StaticResource FluentIconFont}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="10" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBox x:Name="InputBox" Grid.Column="1" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" 
+                         VerticalAlignment="Center" KeyDown="InputBox_KeyDown"/>
+            </Grid>
+            <Border Height="1" Margin="0,2,0,2" Background="{DynamicResource DividerBrush}"/>
 
-            <!-- Filter Buttons: 全部 / 未完成 / 高优 / 今天 -->
-            <StackPanel Orientation="Horizontal" Margin="2,4,0,2">
-                <RadioButton x:Name="FilterAllBtn" Content="全部" GroupName="TodoFilter" IsChecked="True" Style="{StaticResource FilterRadioStyle}" Click="FilterBtn_Click" Tag="all"/>
-                <RadioButton x:Name="FilterActiveBtn" Content="未完成" GroupName="TodoFilter" Style="{StaticResource FilterRadioStyle}" Click="FilterBtn_Click" Tag="active" Margin="4,0,0,0"/>
-                <RadioButton x:Name="FilterHighBtn" Content="高优" GroupName="TodoFilter" Style="{StaticResource FilterRadioStyle}" Click="FilterBtn_Click" Tag="high" Margin="4,0,0,0"/>
-                <RadioButton x:Name="FilterTodayBtn" Content="今天" GroupName="TodoFilter" Style="{StaticResource FilterRadioStyle}" Click="FilterBtn_Click" Tag="today" Margin="4,0,0,0"/>
-            </StackPanel>
+            <!-- Filter Buttons: 全部 / 未完成 / 已完成 -->
+            <DockPanel Margin="2,0,0,0" Height="20">
+                <Button x:Name="ClearCompletedBtn" DockPanel.Dock="Right" Style="{StaticResource FluentSubtleBtnStyle}"
+                        Content="&#xE894;" FontSize="10" Width="20" Height="20" Margin="4,0,0,0"
+                        VerticalAlignment="Center" Click="ClearCompleted_Click" ToolTip="清除已完成待办" Visibility="Collapsed"/>
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="FilterAllBtn" Content="全部" GroupName="TodoFilter" IsChecked="True" Style="{StaticResource FilterRadioStyle}" Click="FilterBtn_Click" Tag="all"/>
+                    <RadioButton x:Name="FilterActiveBtn" Content="未完成" GroupName="TodoFilter" Style="{StaticResource FilterRadioStyle}" Click="FilterBtn_Click" Tag="active" Margin="4,0,0,0"/>
+                    <RadioButton x:Name="FilterCompletedBtn" Content="已完成" GroupName="TodoFilter" Style="{StaticResource FilterRadioStyle}" Click="FilterBtn_Click" Tag="completed" Margin="4,0,0,0"/>
+                </StackPanel>
+            </DockPanel>
         </StackPanel>
 
         <!-- Content Area: 空状态或列表 -->
@@ -187,7 +170,8 @@
             </StackPanel>
 
             <!-- Todo List -->
-            <ScrollViewer x:Name="TodoScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="8,2,8,4">
+            <ScrollViewer x:Name="TodoScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="6,1,6,6"
+                          ContextMenuOpening="TodoContextMenu_Opening">
                 <ScrollViewer.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="清除已完成待办" Click="ClearCompleted_Click"/>
@@ -198,7 +182,7 @@
                     <ItemsControl x:Name="TodoItemsControl" ItemTemplate="{StaticResource TodoItemTemplate}"/>
 
                     <!-- 已完成待办折叠分组头部 -->
-                    <Border x:Name="CompletedSectionHeader" Background="Transparent" Padding="6,6,6,4" Cursor="Hand" 
+                    <Border x:Name="CompletedSectionHeader" Background="Transparent" Padding="6,4,6,2" Cursor="Hand" 
                             MouseLeftButtonDown="CompletedHeader_Click" Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="CompletedChevron" Text="&#xE76C;" FontFamily="{StaticResource FluentIconFont}" 

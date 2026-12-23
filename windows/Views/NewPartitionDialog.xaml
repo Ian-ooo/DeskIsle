@@ -118,6 +118,31 @@
                                         BorderThickness="0" Cursor="Hand" Click="QuickPathDocuments_Click"/>
                             </StackPanel>
                         </StackPanel>
+
+                        <!-- Archive Path Selection (Invoice) -->
+                        <StackPanel x:Name="InvoiceFolderRow" Visibility="Collapsed">
+                            <Rectangle Height="1" Fill="{DynamicResource SubtleFillBrush}" Margin="0,4,0,8"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="归档位置" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="{x:Static svc:WinType.Body}"/>
+                                    <TextBlock x:Name="InvoiceFolderPathPreview" Text="未选择时使用应用默认目录" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="{x:Static svc:WinType.Meta}"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="180"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="选择文件夹" HorizontalAlignment="Right" Padding="10,4"
+                                        Background="{DynamicResource DividerBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource FieldBorderBrush}" BorderThickness="1"
+                                        Cursor="Hand" Click="SelectFolder_Click">
+                                    <Button.Resources>
+                                        <Style TargetType="Border">
+                                            <Setter Property="CornerRadius" Value="6"/>
+                                        </Style>
+                                    </Button.Resources>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

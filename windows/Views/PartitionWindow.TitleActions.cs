@@ -47,8 +47,8 @@ namespace DeskIsle.Views
 
             // 与 mac 基线同口径：0.28s PeekEase 曲线（起步就有位移、收尾平缓）。
             // ⚠️ 两个必须压住的副作用（收敛在 AnimateHeightTo / CollapseAnimationState 里）：
-            //  1) 动画期间 MinHeight 先降到 44 —— 展开时若下限还是用户最小值(≥140)，
-            //     从 44 起步的头几帧会被钳到下限，动画会「先跳一下再长」。
+            //  1) 动画期间 MinHeight 先降到 40 —— 展开时若下限还是用户最小值(≥140)，
+            //     从 40 起步的头几帧会被钳到下限，动画会「先跳一下再长」。
             //  2) _collapseAnim.IsAnimating 压住 OnSizeChanged 写盘 / 磁吸 —— 每帧落盘会把中间
             //     高度存进配置，下次启动分区就停在半路。动画结束再按最终态恢复下限。
             // A 与 B+C 的几何全程不变，只有裁切窗口的圆角底边逐帧揭示（见 ApplyRevealClip）。
@@ -75,19 +75,37 @@ namespace DeskIsle.Views
 
             if (Model.Type == "invoice")
             {
+                string folder = Model.FolderPath ?? "";
                 var choice = MessageBox.Show(
-                    "移除发票分区「" + Model.Title + "」？\n\n是：同时删除该分区目录里的发票文件\n否：只移除分区，保留文件\n取消：不删除\n\n导入前的原件不会被改动。",
+                    "移除发票分区「" + Model.Title + "」？\n\n是：同时删除该分区目录里的发票文件\n否：只移除分区，保留文件\n取消：不删除"
+                    + (string.IsNullOrWhiteSpace(folder) ? "" : "\n\n归档位置：\n" + folder),
                     "移除发票分区", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
                 if (choice == MessageBoxResult.Cancel) return;
-                if (choice == MessageBoxResult.Yes && !string.IsNullOrWhiteSpace(Model.FolderPath))
+                if (choice == MessageBoxResult.Yes && !string.IsNullOrWhiteSpace(folder))
                 {
-                    try { InvoiceStore.DeleteZoneFiles(Model.FolderPath!, InvoiceStore.AppSupportDirectory()); }
+                    try
+                    {
+                        var names = (Model.Invoices ?? new System.Collections.Generic.List<InvoiceItem>())
+                            .Select(item => item.FileName ?? "")
+                            .Where(name => !string.IsNullOrWhiteSpace(name));
+                        InvoiceStore.DeleteZoneFiles(folder, InvoiceStore.AppSupportDirectory(), names);
+                    }
                     catch (Exception ex) { MessageBox.Show(ex.Message, "删除发票文件"); return; }
                 }
                 _config.Partitions.Remove(Model);
                 _config.Save();
                 Host?.AfterPartitionRemoved(Model.Id);
                 Close();
+                if (choice == MessageBoxResult.No && !string.IsNullOrWhiteSpace(folder))
+                {
+                    var open = MessageBox.Show("发票文件已保留。\n归档位置：\n" + folder + "\n\n要打开这个文件夹吗？",
+                        "发票文件已保留", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                    if (open == MessageBoxResult.Yes)
+                    {
+                        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true }); }
+                        catch { }
+                    }
+                }
                 return;
             }
 
@@ -130,6 +148,7 @@ namespace DeskIsle.Views
             // 少了这一行就变成「点完成没反应、要重启或切主题才变色」。
             ApplyCardBackground();
             RefreshChrome();
+            (ContentHost.Content as InvoiceView)?.BindData(Model, () => { _config.Save(); RefreshChrome(); });
         }
 
         /// <summary>
@@ -149,7 +168,7 @@ namespace DeskIsle.Views
         }
 
         /// <summary>
-        /// 按 <see cref="PartitionModel.IsCollapsed"/> 套用折叠态（折叠时高度收到 44）。
+        /// 按 <see cref="PartitionModel.IsCollapsed"/> 套用折叠态（折叠时高度收到 40）。
         /// </summary>
         public void ApplyCollapsedState()
         {
@@ -189,7 +208,7 @@ namespace DeskIsle.Views
         /// 把「分区最小高度」应用到窗口的缩放下限（此前是 XAML 里写死的 <c>MinHeight="40"</c>，
         /// 于是设了 300 的用户照样能把分区拖成 40 高 —— 设置形同虚设）。
         ///
-        /// ⚠️ **折叠态必须降回 44**：折叠窗口本身就只有标题栏那么高，
+        /// ⚠️ **折叠态必须降回 40**：折叠窗口本身就只有标题栏那么高，
         /// 照搬下限会把折叠起来的分区硬撑开。
         /// </summary>
         private void ApplyMinHeight()

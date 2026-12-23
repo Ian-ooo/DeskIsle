@@ -7,8 +7,8 @@ using DeskIsle.Models;
 namespace DeskIsle.Services
 {
     /// <summary>
-    /// 发票分区自己的目录：创建、复制导入、内容哈希、安全删除。
-    /// 原件只读；报销状态写在分区配置里，不改文件。
+    /// 发票分区自己的目录：创建、移入归档、内容哈希、安全删除。
+    /// 导入成功后原文件离开原位置；报销状态写在分区配置里，不改归档文件内容。
     /// </summary>
     public static class InvoiceStore
     {
@@ -40,6 +40,31 @@ namespace DeskIsle.Services
             return dir;
         }
 
+        public static string EnsureDirectory(string path)
+        {
+            Directory.CreateDirectory(path);
+            return path;
+        }
+
+        public static bool IsInsideDirectory(string? path, string? directory)
+        {
+            if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(directory)) return false;
+            return IsSameOrInside(Path.GetFullPath(path), Path.GetFullPath(directory));
+        }
+
+        /// <summary>应用自己建的分区目录：invoices/分区 id。根目录本身不算。</summary>
+        public static bool IsDefaultZoneDirectory(string? path, string appSupport)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            string root = Path.GetFullPath(InvoicesRoot(appSupport));
+            string target = Path.GetFullPath(path);
+            if (string.Equals(target, root, StringComparison.OrdinalIgnoreCase)) return false;
+            if (!IsSameOrInside(target, root)) return false;
+            string? parent = Path.GetDirectoryName(target);
+            return !string.IsNullOrEmpty(parent)
+                && string.Equals(Path.GetFullPath(parent), root, StringComparison.OrdinalIgnoreCase);
+        }
+
         public static string? Sha256Hex(string path)
         {
             try
@@ -69,7 +94,7 @@ namespace DeskIsle.Services
             return name;
         }
 
-        public static ImportOutcome ImportFile(string sourcePath, string directory, IEnumerable<InvoiceItem>? existing)
+        public static ImportOutcome ImportFile(string sourcePath, string directory, IEnumerable<InvoiceItem>? existing, string? appSupport = null)
         {
             if (!InvoiceCatalog.IsAllowedFile(sourcePath))
                 return new ImportOutcome { Kind = ImportKind.Unsupported };
@@ -88,13 +113,62 @@ namespace DeskIsle.Services
             {
                 Directory.CreateDirectory(directory);
                 string stored = UniqueFileName(Path.GetFileName(sourcePath), directory);
-                File.Copy(sourcePath, Path.Combine(directory, stored), overwrite: false);
+                string dest = Path.Combine(directory, stored);
+                File.Copy(sourcePath, dest, overwrite: false);
+                RemoveImportedSource(sourcePath, directory, appSupport);
                 return new ImportOutcome { Kind = ImportKind.Imported, FileName = stored, Hash = hash };
             }
             catch (Exception ex)
             {
                 return new ImportOutcome { Kind = ImportKind.Failed, Error = ex.Message };
             }
+        }
+
+        /// <summary>导入成功后清掉原位置的文件。归档目录内部的文件不动。</summary>
+        static void RemoveImportedSource(string sourcePath, string directory, string? appSupport)
+        {
+            try
+            {
+                string source = Path.GetFullPath(sourcePath);
+                if (IsInsideDirectory(source, directory)) return;
+                if (!string.IsNullOrWhiteSpace(appSupport) && IsInsideInvoicesRoot(source, appSupport!)) return;
+                File.Delete(source);
+            }
+            catch { }
+        }
+
+        public static Dictionary<string, string> RelocateFiles(string oldDirectory, string newDirectory, IEnumerable<string> fileNames)
+        {
+            EnsureDirectory(newDirectory);
+            var mapping = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string name in fileNames)
+            {
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                string source = StoredPath(oldDirectory, name);
+                if (!File.Exists(source))
+                {
+                    mapping[name] = name;
+                    continue;
+                }
+                string stored = UniqueFileName(name, newDirectory);
+                string target = StoredPath(newDirectory, stored);
+                if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                {
+                    mapping[name] = name;
+                    continue;
+                }
+                File.Move(source, target);
+                mapping[name] = stored;
+            }
+            return mapping;
+        }
+
+        static bool IsSameOrInside(string path, string root)
+        {
+            if (string.Equals(path, root, StringComparison.OrdinalIgnoreCase)) return true;
+            string prefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                            + Path.DirectorySeparatorChar;
+            return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
         }
 
         public static bool IsInsideInvoicesRoot(string? path, string appSupport)
@@ -108,21 +182,31 @@ namespace DeskIsle.Services
             return target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
         }
 
-        public static void DeleteZoneFiles(string path, string appSupport)
+        public static void DeleteZoneFiles(string path, string appSupport, IEnumerable<string>? fileNames = null)
         {
-            if (!IsInsideInvoicesRoot(path, appSupport))
-                throw new InvalidOperationException("发票目录不在应用数据范围内");
-            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            if (IsDefaultZoneDirectory(path, appSupport))
+            {
+                if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+                return;
+            }
+            if (fileNames == null) return;
+            foreach (string name in fileNames)
+            {
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                string file = StoredPath(path, name);
+                if (!IsInsideDirectory(file, path)) continue;
+                try { if (File.Exists(file)) File.Delete(file); } catch { }
+            }
         }
 
         public static string StoredPath(string directory, string fileName)
             => Path.Combine(directory, fileName);
 
-        /// <summary>只删分区目录里的这一份副本，不碰导入前的原件。</summary>
+        /// <summary>只删分区目录里的这一份归档文件。</summary>
         public static void DeleteStoredFile(string directory, string fileName, string appSupport)
         {
             string path = StoredPath(directory, fileName);
-            if (!IsInsideInvoicesRoot(path, appSupport)) return;
+            if (!IsInsideDirectory(path, directory) && !IsInsideInvoicesRoot(path, appSupport)) return;
             try { if (File.Exists(path)) File.Delete(path); } catch { }
         }
     }

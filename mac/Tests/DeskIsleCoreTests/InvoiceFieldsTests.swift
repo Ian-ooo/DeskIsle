@@ -142,7 +142,7 @@ final class InvoiceCatalogTests: XCTestCase {
 }
 
 final class InvoiceStoreTests: XCTestCase {
-    func testImportCopiesAndLeavesOriginalThenDetectsDuplicate() throws {
+    func testImportMovesOriginalThenDetectsDuplicate() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("deskisle-invoice-\(UUID().uuidString)")
         let support = root.appendingPathComponent("support")
         let sourceDir = root.appendingPathComponent("src")
@@ -153,18 +153,21 @@ final class InvoiceStoreTests: XCTestCase {
         try Data("invoice-bytes".utf8).write(to: source)
         let zone = try InvoiceStore.createZoneDirectory(appSupport: support, partitionID: "zone-1")
 
-        let first = InvoiceStore.importFile(from: source.path, into: zone, existing: [])
+        let first = InvoiceStore.importFile(from: source.path, into: zone, existing: [], appSupport: support)
         guard case let .imported(fileName, hash) = first else {
             return XCTFail("第一次导入应成功")
         }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path), "原件应保持不动")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path), "导入成功后原位置不应再留文件")
         XCTAssertTrue(FileManager.default.fileExists(atPath: zone.appendingPathComponent(fileName).path))
 
+        let again = sourceDir.appendingPathComponent("ticket-again.pdf")
+        try Data("invoice-bytes".utf8).write(to: again)
         let existing: [[String: Any]] = [["fileName": fileName, "contentHash": hash]]
-        let second = InvoiceStore.importFile(from: source.path, into: zone, existing: existing)
+        let second = InvoiceStore.importFile(from: again.path, into: zone, existing: existing, appSupport: support)
         guard case .duplicate = second else {
             return XCTFail("同一内容再次导入应判定为重复")
         }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: again.path), "判定重复时原文件应留在原处")
     }
 
     func testDeleteOnlyTouchesAppInvoiceDirectory() throws {
@@ -176,5 +179,32 @@ final class InvoiceStoreTests: XCTestCase {
         XCTAssertFalse(InvoiceStore.isInsideInvoicesRoot("/tmp/elsewhere", appSupport: support))
         try InvoiceStore.deleteZoneFiles(at: zone.path, appSupport: support)
         XCTAssertFalse(FileManager.default.fileExists(atPath: zone.path))
+    }
+
+    func testCustomFolderDeleteKeepsUnrelatedFiles() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("deskisle-custom-\(UUID().uuidString)")
+        let support = root.appendingPathComponent("support")
+        let custom = root.appendingPathComponent("user-invoices")
+        try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("keep".utf8).write(to: custom.appendingPathComponent("notes.txt"))
+        try Data("invoice".utf8).write(to: custom.appendingPathComponent("a.pdf"))
+        try InvoiceStore.deleteZoneFiles(at: custom.path, appSupport: support, fileNames: ["a.pdf"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: custom.appendingPathComponent("notes.txt").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: custom.appendingPathComponent("a.pdf").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: custom.path))
+    }
+
+    func testRelocateMovesListedFiles() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("deskisle-move-\(UUID().uuidString)")
+        let from = root.appendingPathComponent("from")
+        let to = root.appendingPathComponent("to")
+        try FileManager.default.createDirectory(at: from, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("invoice".utf8).write(to: from.appendingPathComponent("a.pdf"))
+        let mapping = try InvoiceStore.relocateFiles(from: from.path, to: to.path, fileNames: ["a.pdf"])
+        XCTAssertEqual(mapping["a.pdf"], "a.pdf")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: from.appendingPathComponent("a.pdf").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: to.appendingPathComponent("a.pdf").path))
     }
 }

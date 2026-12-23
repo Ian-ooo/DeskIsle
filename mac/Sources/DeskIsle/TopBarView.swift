@@ -14,7 +14,7 @@ import DeskIsleLayout   // Look / DeskFont / PartitionLook：字号与外观三�
 /// 分区标题栏也仍有一枚分区级锁定按钮。
 struct TopBarView: View {
     @ObservedObject var config: Config
-    /// 本顶栏所属显示器：显隐按钮与对齐高亮只反映**本屏**状态（多屏分别控制）。
+    /// 本顶栏所属显示器（主屏）：显隐按钮与对齐高亮只反映主屏状态。
     let screenID: CGDirectDisplayID
     let onToggleHide: () -> Void
     let onAlign: (String) -> Void
@@ -26,7 +26,7 @@ struct TopBarView: View {
     /// 本屏的对齐模式 —— 多显示器下每屏独立设置，顶栏高亮只反映本屏。
     private var alignMode: String { config.alignMode(forScreen: screenID) }
     /// 本屏分区的显隐态（幽灵模式，按屏独立）—— 读 @Published hiddenScreens，
-    /// 眼睛按钮高亮随切换刷新；不同显示器的顶栏互不影响。
+    /// 眼睛按钮高亮随切换刷新。顶栏只存在于主屏。
     private var hidden: Bool { config.isScreenHidden(screenID) }
 
     var body: some View {

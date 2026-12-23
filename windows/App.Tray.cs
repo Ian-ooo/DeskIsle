@@ -61,7 +61,7 @@ namespace DeskIsle
         private void SyncTrayMenuState()
         {
             if (_lockMenuItem == null) return;
-            var screen = MonitorService.ScreenUnderCursor();
+            var screen = MonitorService.PrimaryScreen();
             _lockMenuItem.Checked = _config.IsScreenLocked(MonitorService.DeviceIdOf(screen));
             if (_showAllMenuItem != null)
                 _showAllMenuItem.Enabled = _config.HiddenPartitionCount > 0;
@@ -175,7 +175,7 @@ namespace DeskIsle
             _presetMenu.DropDownItems.Clear();
 
             var presets = _config.GetLayoutPresets();
-            var cursorScreen = MonitorService.DeviceIdOf(MonitorService.ScreenUnderCursor());
+            var cursorScreen = MonitorService.DeviceIdOf(MonitorService.PrimaryScreen());
 
             if (presets.Count == 0)
             {
@@ -222,7 +222,7 @@ namespace DeskIsle
         private void RefreshAlignMenuChecks()
         {
             if (_alignModeItems.Count == 0) return;
-            var sid = MonitorService.DeviceIdOf(MonitorService.ScreenUnderCursor());
+            var sid = MonitorService.DeviceIdOf(MonitorService.PrimaryScreen());
             var cur = _config.AlignModeFor(sid);
             foreach (var kv in _alignModeItems)
             {

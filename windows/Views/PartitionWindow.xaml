@@ -140,7 +140,7 @@
                 <Canvas x:Name="RevealCanvas" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                 <Grid x:Name="SectionsRoot" Canvas.Left="0" Canvas.Top="0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="38"/> <!-- A 顶部工具栏（恒定，与折叠态无关） -->
+                    <RowDefinition Height="34"/> <!-- A 顶部工具栏（恒定，与折叠态无关） -->
                     <RowDefinition Height="*"/>  <!-- B 快捷操作栏 + C 分区内容展示 -->
                 </Grid.RowDefinitions>
 

@@ -14,6 +14,7 @@ namespace DeskIsle.Views
     {
         readonly PartitionModel _partition;
         readonly InvoiceItem _item;
+        readonly TextBox _invoiceNumber = new();
         readonly TextBox _title = new();
         readonly TextBox _amount = new();
         readonly TextBox _date = new();
@@ -25,7 +26,7 @@ namespace DeskIsle.Views
             _item = item;
             Title = "发票详情";
             Width = 680;
-            Height = 440;
+            Height = 500;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = Brushes.White;
 
@@ -90,12 +91,13 @@ namespace DeskIsle.Views
             stack.Children.Add(new TextBlock { Text = "发票详情", FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
             stack.Children.Add(new TextBlock
             {
-                Text = "识别结果是草稿，三项都可以改，对不上就手填。",
+                Text = "识别结果是草稿，发票号码、抬头、金额和日期都可以改，对不上就手填。",
                 FontSize = 11,
                 Foreground = Brushes.Gray,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 10)
             });
+            AddField(stack, "发票号码", _invoiceNumber, _item.InvoiceNumber ?? "");
             AddField(stack, "抬头", _title, _item.Title ?? "");
             AddField(stack, "金额", _amount, _item.Amount == null ? "" : _item.Amount.Value.ToString("0.00"));
             AddField(stack, "日期", _date, _item.Date ?? "");
@@ -115,6 +117,18 @@ namespace DeskIsle.Views
             });
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var delete = new Button { Content = "删除", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 3, 8, 3) };
+            delete.Click += (_, _) =>
+            {
+                string name = InvoiceCatalog.DisplayTitle(_item.Title, _item.FileName);
+                var choice = MessageBox.Show("删除这张发票？\n「" + name + "」会从归档目录移除，列表里也不再显示。",
+                    "删除发票", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+                if (choice != MessageBoxResult.OK) return;
+                InvoiceStore.DeleteStoredFile(_partition.FolderPath ?? "", _item.FileName ?? "", InvoiceStore.AppSupportDirectory());
+                _partition.Invoices?.Remove(_item);
+                DialogResult = true;
+                Close();
+            };
             var copy = new Button { Content = "复制文件", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 3, 8, 3) };
             copy.Click += (_, _) =>
             {
@@ -125,6 +139,7 @@ namespace DeskIsle.Views
             cancel.Click += (_, _) => { DialogResult = false; Close(); };
             var save = new Button { Content = "保存", Padding = new Thickness(10, 3, 10, 3) };
             save.Click += (_, _) => Save();
+            buttons.Children.Add(delete);
             buttons.Children.Add(copy);
             buttons.Children.Add(cancel);
             buttons.Children.Add(save);
@@ -143,6 +158,13 @@ namespace DeskIsle.Views
 
         void Save()
         {
+            string number = InvoiceFields.NormalizeNumber(_invoiceNumber.Text);
+            if (InvoiceCatalog.DuplicateNumber(number, _partition.Invoices, _item.Id) != null)
+            {
+                MessageBox.Show("这个发票号码已经存在", "发票详情");
+                return;
+            }
+            _item.InvoiceNumber = number;
             _item.Title = (_title.Text ?? "").Trim();
             string amountText = (_amount.Text ?? "").Trim().Replace("¥", "").Replace("￥", "").Replace(",", "");
             _item.Amount = string.IsNullOrEmpty(amountText) ? null : InvoiceFields.ParseAmount(amountText);

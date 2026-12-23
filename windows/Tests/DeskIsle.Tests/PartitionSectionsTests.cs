@@ -15,7 +15,7 @@ namespace DeskIsle.Tests
         [InlineData("portal", true)]
         [InlineData("todo", true)]
         [InlineData("invoice", true)]
-        [InlineData("notes", false)]
+        [InlineData("notes", true)]
         [InlineData(null, false)]
         public void 只有映射文件夹与代办清单有B快捷操作栏(string? type, bool expected)
         {
@@ -28,7 +28,7 @@ namespace DeskIsle.Tests
             Assert.Equal(new[] { "A", "B", "C" }, PartitionSections.Composition("portal"));
             Assert.Equal(new[] { "A", "B", "C" }, PartitionSections.Composition("todo"));
             Assert.Equal(new[] { "A", "B", "C" }, PartitionSections.Composition("invoice"));
-            Assert.Equal(new[] { "A", "C" }, PartitionSections.Composition("notes"));
+            Assert.Equal(new[] { "A", "B", "C" }, PartitionSections.Composition("notes"));
         }
 
         [Fact]
@@ -37,7 +37,7 @@ namespace DeskIsle.Tests
             Assert.Equal(PartitionMetrics.ListChromeHeight, PartitionSections.QuickBarHeight("portal"));
             Assert.Equal(PartitionMetrics.TodoChromeHeight, PartitionSections.QuickBarHeight("todo"));
             Assert.Equal(PartitionMetrics.InvoiceChromeHeight, PartitionSections.QuickBarHeight("invoice"));
-            Assert.Equal(0, PartitionSections.QuickBarHeight("notes"));
+            Assert.Equal(20, PartitionSections.QuickBarHeight("notes"));
         }
 
         // ── 几何：A 恒定 / B+C 固定 ────────────────────────────────────
@@ -45,7 +45,7 @@ namespace DeskIsle.Tests
         public void 卡片内部高度要扣掉Margin与边框的内缩()
         {
             Assert.Equal(12, PartitionSections.CardInset);
-            Assert.Equal(32, PartitionSections.CardContentHeight(PartitionSections.HeaderHeight));
+            Assert.Equal(28, PartitionSections.CardContentHeight(PartitionSections.HeaderHeight));
             Assert.Equal(188, PartitionSections.CardContentHeight(200));
             Assert.Equal(0, PartitionSections.CardContentHeight(0));
         }
@@ -53,7 +53,7 @@ namespace DeskIsle.Tests
         [Fact]
         public void 折叠态可见区只落在A里_看不到B加C()
         {
-            // 折叠窗口 44 → 卡片内可见 32，A 行 38：底边切在 A 内部，B+C 完全在裁切边之下。
+            // 折叠窗口 40 → 卡片内可见 28，A 行 34：底边切在 A 内部，B+C 完全在裁切边之下。
             double collapsedVisible = PartitionSections.CardContentHeight(PartitionSections.HeaderHeight);
             Assert.True(collapsedVisible <= PartitionSections.HeaderRowHeight);
             Assert.Equal(0, PartitionSections.RevealedHeight(PartitionSections.HeaderHeight));

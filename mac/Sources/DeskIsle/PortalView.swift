@@ -18,14 +18,14 @@ private struct SearchField: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: PartitionFieldStyle.spacing) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 9))
+                .font(.system(size: PartitionFieldStyle.iconSize))
                 .foregroundStyle(.tertiary)
             TextField("搜索", text: $text)
                 .textFieldStyle(.plain)
                 .noFocusRing()
-                .font(.system(size: 11))
+                .font(.system(size: PartitionFieldStyle.fontSize))
                 .focused($isFocused)
                 .onChange(of: isFocused) { onFocusChange?($0) }
                 // ⚠️ 焦点**释放**必须由外部推动：nonactivatingPanel 下点击文件列表不会让
@@ -48,14 +48,11 @@ private struct SearchField: View {
                     onCancel?()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 9)).foregroundStyle(.tertiary)
+                        .font(.system(size: PartitionFieldStyle.iconSize)).foregroundStyle(.tertiary)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.08)))
     }
 }
 
@@ -252,10 +249,13 @@ struct PortalView: View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
                 toolbar
-                if isBrowsingSub { breadcrumbBar }
                 Divider().opacity(0.5)
+                breadcrumbBar
+                Divider().opacity(0.5)
+                Color.clear.frame(height: PartitionMetrics.chromeSecondRowGap)
                 content
             }
+            .padding(.bottom, PartitionMetrics.contentInset)
 
             if selectionCount >= 2 {
                 selectionActionBar
@@ -330,57 +330,70 @@ struct PortalView: View {
     /// 多级面包屑：`根目录 > 子A > 子B`，点击任意祖先节点直接跳转。
     private var breadcrumbBar: some View {
         HStack(spacing: 4) {
-            Button {
-                goUp()
-            } label: {
-                HStack(spacing: 2) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 8, weight: .semibold))
-                    Text("返回")
-                        .font(.system(size: 10))
-                }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.06)))
-            }
-            .buttonStyle(.plain)
-            .help("返回上一级 (⌘↑)")
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(Array(breadcrumbs.enumerated()), id: \.offset) { idx, crumb in
-                        if idx > 0 {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 7)).foregroundStyle(.tertiary)
-                        }
-                        Button {
-                            if crumb.path != currentPath {
-                                let curNorm = normalizePath(currentPath)
-                                let targetNorm = normalizePath(crumb.path)
-                                if curNorm.hasPrefix(targetNorm) {
-                                    let subPart = String(curNorm.dropFirst(targetNorm.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-                                    let firstSeg = subPart.components(separatedBy: "/").first ?? ""
-                                    if !firstSeg.isEmpty {
-                                        pendingRestorePath = (targetNorm as NSString).appendingPathComponent(firstSeg)
-                                    }
-                                }
-                                navigate(to: crumb.path)
-                            }
-                        } label: {
-                            Text(crumb.label)
-                                .font(.system(size: 10))
-                                .foregroundStyle(idx == breadcrumbs.count - 1 ? Color.primary : Color.accentColor)
-                                .lineLimit(1)
-                        }
-                        .buttonStyle(.plain)
+            if isBrowsingSub {
+                Button {
+                    goUp()
+                } label: {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 8, weight: .semibold))
+                        Text("返回")
+                            .font(.system(size: 10))
                     }
-                    Spacer(minLength: 0)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.06)))
                 }
+                .buttonStyle(.plain)
+                .help("返回上一级 (⌘↑)")
+            }
+
+            if isBrowsingSub {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 2) {
+                        ForEach(Array(breadcrumbs.enumerated()), id: \.offset) { idx, crumb in
+                            if idx > 0 {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 7)).foregroundStyle(.tertiary)
+                            }
+                            Button {
+                                if crumb.path != currentPath {
+                                    let curNorm = normalizePath(currentPath)
+                                    let targetNorm = normalizePath(crumb.path)
+                                    if curNorm.hasPrefix(targetNorm) {
+                                        let subPart = String(curNorm.dropFirst(targetNorm.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                                        let firstSeg = subPart.components(separatedBy: "/").first ?? ""
+                                        if !firstSeg.isEmpty {
+                                            pendingRestorePath = (targetNorm as NSString).appendingPathComponent(firstSeg)
+                                        }
+                                    }
+                                    navigate(to: crumb.path)
+                                }
+                            } label: {
+                                Text(crumb.label)
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(idx == breadcrumbs.count - 1 ? Color.primary : Color.accentColor)
+                                    .lineLimit(1)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+                .help(currentPath)
+            } else {
+                Text(currentPath)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(currentPath)
+                Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 3)
+        .padding(.horizontal, 8)
+        .frame(height: PartitionMetrics.chromeRowHeight)
     }
 
     /// 从根到当前路径的每一层（label, 完整 path）。
@@ -401,6 +414,16 @@ struct PortalView: View {
 
     private var toolbar: some View {
         HStack(spacing: 6) {
+            SearchField(text: $search,
+                        onSubmit: { handleSearchSubmit() },
+                        partitionID: id,
+                        onFocusChange: { focused in
+                            AppDelegate.shared?.setPortalTextFocus(id, active: focused)
+                        })
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Spacer(minLength: 6)
+
             Button { cycleSort() } label: {
                 HStack(spacing: 2) {
                     Image(systemName: "arrow.up.arrow.down").font(.system(size: 8))
@@ -432,14 +455,6 @@ struct PortalView: View {
             .buttonStyle(.plain)
             .help("切换网格/列表视图")
 
-            SearchField(text: $search,
-                        onSubmit: { handleSearchSubmit() },
-                        partitionID: id,
-                        onFocusChange: { focused in
-                            AppDelegate.shared?.setPortalTextFocus(id, active: focused)
-                        })
-            .frame(maxWidth: 110)
-
             Button { showingNewFolder = true } label: {
                 Image(systemName: "folder.badge.plus").font(.system(size: 11)).foregroundStyle(.secondary)
             }
@@ -467,8 +482,8 @@ struct PortalView: View {
                 .help(upGoesToRoot ? "返回根目录" : "返回上一级")
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 8)
+        .frame(height: PartitionMetrics.chromeRowHeight)
     }
 
     private func handleSearchSubmit() {
@@ -863,14 +878,9 @@ struct PortalView: View {
             currentIdx = nil
         }
 
-        // ⚠️⚠️ 这里的 20 / 8 / 82 是**第三份**「网格每行几列」的算法，必须与另两处绑在一起：
-        //   ① 本处（方向键几何跳转）= `(containerWidth - 2×padding + spacing) / tileWidth`
-        //   ② `PartitionMetrics.gridColumns`（自适应高度算行数）= `(width - 2×padding) / tileWidth`
-        //   ③ 本文件网格布局的 `GridItem(.adaptive(minimum: 74), spacing: 8)`
-        // 三处数字一一对应（20 = 2×gridPadding、82 = gridTileWidth、8 = ③ 的 spacing），
-        // **改任一处必须同步另两处**，否则方向键跳格会与实际渲染出来的行数错位
-        //（表现为「↓ 一下跳两行」这类说不清的怪现象）。
-        let columns = viewMode == "list" ? 1 : max(1, Int((containerWidth - 20 + 8) / 82))
+        // 方向键列数必须与 `PartitionMetrics.gridColumns` 和网格 `GridItem` 同源，
+        // 否则「↓ 一下跳两行」。
+        let columns = viewMode == "list" ? 1 : PartitionMetrics.gridColumns(width: containerWidth)
         let nextIdx = TypeToSelect.nextIndex(
             currentIndex: currentIdx,
             direction: dir,
@@ -906,13 +916,15 @@ struct PortalView: View {
                             .onTapGesture(perform: clearSelection)
                             // 空白处的右键菜单（新建 / 粘贴 / 全选 / 刷新）—— 访达里点空白就是这个
                             .contextMenu { blankMenu }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)], spacing: 10) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: PartitionMetrics.gridTileWidth),
+                                                     spacing: PartitionMetrics.gridSpacing)],
+                                  spacing: PartitionMetrics.gridRowSpacing) {
                             ForEach(visibleEntries, id: \.path) { e in
                                 gridItem(e)
                                     .id(e.path)
                             }
                         }
-                        .padding(10)
+                        .padding(.horizontal, PartitionMetrics.gridPadding)
                     }
                 }
                 .onAppear { containerWidth = geo.size.width }
@@ -935,12 +947,12 @@ struct PortalView: View {
     }
 
     private func gridItem(_ e: Entry) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             entryThumb(path: e.path, isDir: e.isDir, isPackage: e.isPackage,
-                       fileType: e.fileType, size: 22)
+                       fileType: e.fileType, size: PartitionMetrics.gridIconSize)
             // 文件名恒为一行，超出用省略号；悬停用系统 tooltip 显示完整名称；搜索时高亮匹配
             Text(highlightedName(e.name))
-                .font(.system(size: 11))
+                .font(.system(size: 10))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -949,7 +961,7 @@ struct PortalView: View {
                 .help(e.name)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 64)
+        .frame(height: PartitionMetrics.gridTileHeight)
         .background(
             selectionChrome(selection.isSelected(e.path), radius: 8)
                 // 高亮比条目本身略大一圈，视觉上才是「框住」而不是「压住」
@@ -1074,8 +1086,7 @@ struct PortalView: View {
                                     .id(e.path)
                             }
                         }
-                        // 与网格视图一致：内容距分区顶部/底部各留 10pt
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, PartitionMetrics.gridPadding)
                     }
                 }
                 .onChange(of: targetScrollPath) { path in
@@ -1111,7 +1122,7 @@ struct PortalView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 5)
+        .frame(height: PartitionMetrics.listRowHeight)
         .background(selectionChrome(selection.isSelected(e.path), radius: 6).padding(-1))
         .contentShape(Rectangle())
         .onTapGesture { handleTap(e) }

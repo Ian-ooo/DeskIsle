@@ -99,6 +99,8 @@ namespace DeskIsle.Views
 
         // 默认视图（仅映射文件夹；与 mac 的 usesViewMode 同口径）
         private ComboBox? _viewModeBox;
+        private string _invoiceFolder = "";
+        private TextBlock? _invoicePathText;
 
         // ── 外观（分区级样式，覆盖全局） ──────────────────────────
         // ⚠️ 与 mac `PartitionSettingsView` / Electron `PartitionSettingsModal` **同一个六键契约**
@@ -276,6 +278,54 @@ namespace DeskIsle.Views
             var body = new StackPanel();
             body.Children.Add(BlockTitle("基本"));
             body.Children.Add(Card(new UIElement[] { Row("名称", "", _titleBox) }));
+
+            if (_model.Type == "invoice")
+            {
+                _invoiceFolder = _model.FolderPath ?? "";
+                _invoicePathText = new TextBlock
+                {
+                    Text = string.IsNullOrWhiteSpace(_invoiceFolder) ? "（尚未建立归档目录）" : _invoiceFolder,
+                    FontSize = WinType.Secondary,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = ThemeManager.Brush("TextSecondaryBrush")
+                };
+                var chooseFolder = new Button { Content = "选择…", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0) };
+                chooseFolder.Click += (_, _) =>
+                {
+                    using var fbd = new System.Windows.Forms.FolderBrowserDialog
+                    {
+                        Description = "选择发票归档文件夹",
+                        UseDescriptionForTitle = true,
+                        SelectedPath = string.IsNullOrWhiteSpace(_invoiceFolder)
+                            ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                            : _invoiceFolder
+                    };
+                    if (fbd.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+                    _invoiceFolder = fbd.SelectedPath;
+                    if (_invoicePathText != null) _invoicePathText.Text = _invoiceFolder;
+                };
+                var openFolder = new Button { Content = "打开", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(8, 0, 0, 0) };
+                openFolder.Click += (_, _) =>
+                {
+                    string folder = _invoiceFolder;
+                    if (string.IsNullOrWhiteSpace(folder)) return;
+                    try
+                    {
+                        System.IO.Directory.CreateDirectory(folder);
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder) { UseShellExecute = true });
+                    }
+                    catch { }
+                };
+                var pathButtons = new StackPanel { Orientation = Orientation.Horizontal };
+                pathButtons.Children.Add(chooseFolder);
+                pathButtons.Children.Add(openFolder);
+                var pathRow = new DockPanel();
+                DockPanel.SetDock(pathButtons, Dock.Right);
+                pathRow.Children.Add(pathButtons);
+                pathRow.Children.Add(_invoicePathText);
+                body.Children.Add(BlockTitle("归档位置"));
+                body.Children.Add(Card(new UIElement[] { pathRow }));
+            }
 
             body.Children.Add(BlockTitle("宽高设置"));
             body.Children.Add(Card(new UIElement[]

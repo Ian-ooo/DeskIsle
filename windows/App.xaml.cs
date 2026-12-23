@@ -23,7 +23,7 @@ namespace DeskIsle
         private Config _config = null!;
         private readonly List<PartitionWindow> _partitionWindows = new();
         /// <summary>
-        /// 每台显示器一个顶栏（键 = 显示器 DeviceName）。
+        /// 顶栏窗口（键 = 显示器 DeviceName）。只在主屏创建。
         /// 多显示器下各屏顶栏只控制本屏分区（显隐 / 对齐 / 新建），互不干扰。
         /// </summary>
         private readonly Dictionary<string, TopBarWindow> _topBarWindows = new();
@@ -95,7 +95,7 @@ namespace DeskIsle
             InitHotKey();
 
 
-            // 显示器插拔 / 分辨率变化：清理失效的按屏状态并重建顶栏（每屏一个）
+            // 显示器插拔 / 分辨率变化：清理失效的按屏状态并重建主屏顶栏
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
             Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;

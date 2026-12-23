@@ -266,9 +266,20 @@ namespace DeskIsle.Models
         public void SetScreenLocked(string? screenId, bool locked)
             => SetScreenFlag("lockedByScreen", screenId, locked);
 
-        /// <summary>指定显示器是否显示顶部导航栏（多屏独立）。</summary>
+        /// <summary>主屏是否显示顶部导航栏。副屏永远不显示。</summary>
         public bool ShowTopBarFor(string? screenId)
-            => ScreenFlag("topBarByScreen", screenId, true);
+        {
+            if (!IsPrimaryScreen(screenId)) return false;
+            return ScreenFlag("topBarByScreen", screenId, true);
+        }
+
+        private static bool IsPrimaryScreen(string? screenId)
+        {
+            if (string.IsNullOrEmpty(screenId)) return false;
+            if (MonitorService.AllScreens().Length == 0) return false;
+            var primaryId = MonitorService.DeviceIdOf(MonitorService.PrimaryScreen());
+            return string.Equals(screenId, primaryId, StringComparison.OrdinalIgnoreCase);
+        }
 
         public void SetShowTopBarFor(string? screenId, bool on)
             => SetScreenFlag("topBarByScreen", screenId, on);

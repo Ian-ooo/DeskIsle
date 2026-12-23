@@ -239,7 +239,7 @@ namespace DeskIsle.Views
         {
             try
             {
-                var screen = MonitorService.ScreenUnderCursor();
+                var screen = MonitorService.PrimaryScreen();
                 var workArea = MonitorService.WorkingAreaDIP(screen, this);
                 double w = ActualWidth > 0 ? ActualWidth : PanelWidth;
                 Left = workArea.Left + (workArea.Width - w) / 2;

@@ -71,11 +71,11 @@ struct PartitionSettingsView: View {
     @State private var forgotFirst: String = ""
 
     /// 尺寸可调范围。
-    /// - 下限：宽 160pt 是「标题 + 两个按钮」还能放下的近似值；高 44pt = 标题栏高度，
+    /// - 下限：宽 160pt 是「标题 + 两个按钮」还能放下的近似值；高 40pt = 标题栏高度，
     ///   再小就连标题都看不见了（折叠态另走 `isCollapsed`，不走这里）。
     /// - 上限：3000pt 只是防手输天文数字，真正越界的位置由 `ensurePartitionsInBounds` 夹回。
     static let widthRange: ClosedRange<Int> = 160...3000
-    static let heightRange: ClosedRange<Int> = 44...3000
+    static let heightRange: ClosedRange<Int> = 40...3000
     /// 步进档位：宽 20pt / 高 20pt —— 与拖拽边框的手感接近，点几下就能看出差别。
     static let widthStep = 20
     static let heightStep = 20
@@ -91,7 +91,7 @@ struct PartitionSettingsView: View {
         "portal": ("folder.fill", "映射文件夹", "📁 ", .blue),
         "todo": ("checkmark.circle.fill", "待办清单", "✅ ", .green),
         "notes": ("note.text", "随手便签", "📝 ", .orange),
-        "invoice": ("doc.text.fill", "发票收集", "🧾 ", .pink)
+        "invoice": ("doc.text.fill", "发票归档", "🧾 ", .pink)
     ]
 
     init(id: String,
@@ -439,6 +439,35 @@ struct PartitionSettingsView: View {
                     }
 
                     // 3. 映射 / 来源目录
+                    if type == "invoice" {
+                        VStack(alignment: .leading, spacing: 6) {
+                            SectionHeader(title: "归档位置")
+                            HStack(spacing: 8) {
+                                Text(folderPath.isEmpty ? "（尚未建立归档目录）" : folderPath)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(folderPath.isEmpty ? Color.orange : Color.secondary)
+                                    .lineLimit(2)
+                                    .truncationMode(.middle)
+                                    .help(folderPath)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Button("选择…") {
+                                    if let picked = onSelectFolder() { folderPath = picked }
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                Button("打开") {
+                                    let path = folderPath.isEmpty
+                                        ? (AppDelegate.shared?.ensureInvoiceDirectory(for: id) ?? "")
+                                        : folderPath
+                                    guard !path.isEmpty else { return }
+                                    try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+                                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                        }
+                    }
                     if usesFolder {
                         VStack(alignment: .leading, spacing: 6) {
                             SectionHeader(title: "映射文件夹")
@@ -654,7 +683,7 @@ struct PartitionSettingsView: View {
 
                 Button("完成") {
                     onSave(titleText.trimmingCharacters(in: .whitespacesAndNewlines),
-                           usesFolder ? folderPath : nil,
+                           (usesFolder || type == "invoice") ? folderPath : nil,
                            nil,
                            viewMode,
                            min(max(width, Self.widthRange.lowerBound), Self.widthRange.upperBound),

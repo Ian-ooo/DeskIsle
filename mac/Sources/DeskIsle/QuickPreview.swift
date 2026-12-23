@@ -277,7 +277,7 @@ final class QuickPreview {
     }
 
     private func present(_ item: PreviewItem) {
-        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+        let screen = NSScreen.screens.first { $0.displayID == CGMainDisplayID() }
             ?? NSScreen.main ?? NSScreen.screens[0]
         let limit = screen.visibleFrame.insetBy(dx: 60, dy: 60).size
 

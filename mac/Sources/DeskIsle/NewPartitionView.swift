@@ -18,7 +18,7 @@ struct NewPartitionView: View {
         ("portal", "folder.fill", "映射文件夹", "📁 ", .blue),
         ("todo", "checkmark.circle.fill", "待办清单", "✅ ", .green),
         ("notes", "note.text", "随手便签", "📝 ", .orange),
-        ("invoice", "doc.text.fill", "发票收集", "🧾 ", .pink)
+        ("invoice", "doc.text.fill", "发票归档", "🧾 ", .pink)
     ]
 
     private var currentTypeInfo: (key: String, icon: String, label: String, emoji: String, color: Color) {
@@ -26,6 +26,7 @@ struct NewPartitionView: View {
     }
 
     private var needsFolder: Bool { selectedType == "portal" }
+    private var showsArchivePath: Bool { selectedType == "invoice" }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -44,6 +45,7 @@ struct NewPartitionView: View {
                         Button {
                             let oldLabel = currentTypeInfo.label
                             selectedType = t.key
+                            folderPath = ""
                             if customTitle.isEmpty || customTitle == oldLabel {
                                 customTitle = t.label
                             }
@@ -169,6 +171,26 @@ struct NewPartitionView: View {
                         .padding(.horizontal, 14)
                         .padding(.bottom, 8)
                     }
+
+                    if showsArchivePath {
+                        Divider().opacity(0.4).padding(.leading, 54)
+                        FormRow(icon: "folder", iconColor: .pink,
+                                title: "归档位置",
+                                subtitle: folderPath.isEmpty ? "未选择时使用应用默认目录" : (folderPath as NSString).lastPathComponent) {
+                            Button {
+                                if let p = onSelectFolder() { folderPath = p }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "folder.badge.plus")
+                                    Text("选择文件夹")
+                                }
+                                .font(.system(size: AppType.hint, weight: .medium))
+                                .frame(minWidth: 92)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
                 }
             }
 
@@ -190,7 +212,7 @@ struct NewPartitionView: View {
                     guard !clean.isEmpty else { return }
                     let finalTitle = currentTypeInfo.emoji + String(clean.prefix(10))
                     onCreate(selectedType,
-                             needsFolder ? folderPath : nil,
+                             (needsFolder || showsArchivePath) ? (folderPath.isEmpty ? nil : folderPath) : nil,
                              finalTitle,
                              [])
                 }

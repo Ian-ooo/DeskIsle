@@ -56,23 +56,6 @@ enum InvoiceRecognizer {
         return image
     }
 
-    static func thumbnail(filePath: String, side: CGFloat = 36) -> NSImage? {
-        let ext = (filePath as NSString).pathExtension.lowercased()
-        let source: NSImage?
-        if ext == "pdf" {
-            source = pdfFirstPageImage(filePath)
-        } else {
-            source = NSImage(contentsOfFile: filePath)
-        }
-        guard let source else { return nil }
-        let target = NSImage(size: NSSize(width: side, height: side))
-        target.lockFocus()
-        source.draw(in: NSRect(x: 0, y: 0, width: side, height: side),
-                    from: .zero, operation: .copy, fraction: 1)
-        target.unlockFocus()
-        return target
-    }
-
     static func ocr(_ image: NSImage) -> String {
         guard let tiff = image.tiffRepresentation,
               let rep = NSBitmapImageRep(data: tiff),

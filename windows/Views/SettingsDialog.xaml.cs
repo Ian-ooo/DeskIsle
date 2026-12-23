@@ -410,7 +410,7 @@ namespace DeskIsle.Views
             if (name.Length == 0)
             {
                 // 空名不报错，改用能自解释的默认名 —— 这里的目的是「存下来」，不是考用户起名
-                string sid = MonitorService.DeviceIdOf(MonitorService.ScreenUnderCursor());
+                string sid = MonitorService.DeviceIdOf(MonitorService.PrimaryScreen());
                 name = $"{AlignLabel(_config.AlignModeFor(sid))} · {DateTime.Now:MM-dd HH:mm}";
             }
 

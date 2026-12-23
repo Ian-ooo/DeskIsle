@@ -38,6 +38,7 @@ namespace DeskIsle.Controls
         private readonly FileSelection _selection = new();
         /// <summary>当前**可见且有序**的条目（过滤 + 排序之后），⇧ 区间按这个顺序取。</summary>
         private List<FileDisplayItem> _visible = new();
+        private DataTemplate? _listItemTemplate;
 
         /// <summary>
         /// 当前浏览目录里的条目数（**未过滤**）。
@@ -49,6 +50,7 @@ namespace DeskIsle.Controls
         public PortalView()
         {
             InitializeComponent();
+            _listItemTemplate = FileItemsControl.ItemTemplate;
             // ⚠️ 挂 **Loaded** 而不是构造函数：那时 `Window.GetWindow(this)` 还没值。
             // 也不能直接用 IsVisible 之类：分区窗口会被反复重建，这里必须幂等。
             Loaded += AttachKeyHandling;
@@ -97,6 +99,7 @@ namespace DeskIsle.Controls
             // XAML 里按钮图标写死为网格，若配置存的是「列表」模式，打开分区后图标就是错的。
             // 绑定数据时先同步一次（重建分区窗口时也会走到这里）。
             SyncViewModeGlyph();
+            ApplyViewLayout();
 
             string? sub = partition.CurrentSubPath;
             if (!string.IsNullOrEmpty(sub) && Directory.Exists(sub) &&
@@ -677,7 +680,26 @@ namespace DeskIsle.Controls
             if (_partition == null) return;
             _partition.ViewMode = _partition.ViewMode == "grid" ? "list" : "grid";
             SyncViewModeGlyph();
+            ApplyViewLayout();
             _onDataChanged?.Invoke();
+        }
+
+        private void ApplyViewLayout()
+        {
+            bool grid = _partition?.ViewMode != "list";
+            if (grid)
+            {
+                var factory = new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.UniformGrid));
+                factory.SetValue(System.Windows.Controls.Primitives.UniformGrid.ColumnsProperty, 4);
+                FileItemsControl.ItemsPanel = new ItemsPanelTemplate(factory);
+                FileItemsControl.ItemTemplate = (DataTemplate)FindResource("PortalGridItemTemplate");
+            }
+            else
+            {
+                var factory = new FrameworkElementFactory(typeof(StackPanel));
+                FileItemsControl.ItemsPanel = new ItemsPanelTemplate(factory);
+                FileItemsControl.ItemTemplate = _listItemTemplate;
+            }
         }
 
         private void FileItem_MouseDown(object sender, MouseButtonEventArgs e)

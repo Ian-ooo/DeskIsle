@@ -6,7 +6,7 @@ namespace DeskIsle.Tests
     /// <summary>
     /// 折叠 / 展开动画的状态机：重点覆盖「动画被 BeginAnimation(dp, null) 掐断」这一分支。
     /// WPF 里移除动画不触发 Timeline.Completed，光靠回调复位会永久卡住 —— 见
-    /// PartitionWindow.CancelHeightAnimation（尺寸不落盘 / 磁吸失效 / 下限卡 44）。
+    /// PartitionWindow.CancelHeightAnimation（尺寸不落盘 / 磁吸失效 / 下限卡 40）。
     /// </summary>
     public class CollapseAnimationStateTests
     {

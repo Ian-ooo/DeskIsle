@@ -158,9 +158,11 @@ extension Config {
         setScreenFlag("lockedByScreen", sid, locked)
     }
 
-    /// 指定显示器是否显示顶部导航栏。
+    /// 主屏是否显示顶部导航栏。副屏永远不显示，布局按「顶栏隐藏」留边距。
+    /// `CGMainDisplayID` 是菜单栏所在屏，不随焦点漂移。
     func showTopBar(forScreen sid: CGDirectDisplayID) -> Bool {
-        screenFlag("topBarByScreen", sid, default: true)
+        guard sid == CGMainDisplayID() else { return false }
+        return screenFlag("topBarByScreen", sid, default: true)
     }
 
     /// 设置指定显示器是否显示顶部导航栏。

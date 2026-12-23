@@ -29,12 +29,17 @@ namespace DeskIsle.Controls
         {
             _partition = partition;
             _onDataChanged = onDataChanged;
-            _filterMode = _partition.TodoFilterMode ?? "all";
+            _filterMode = NormalizeFilter(_partition.TodoFilterMode);
             _isCompletedCollapsed = _partition.IsCompletedCollapsed;
             UpdateView();
         }
 
         private string _filterMode = "all";
+
+        private static string NormalizeFilter(string? mode)
+        {
+            return mode == "active" || mode == "completed" ? mode : "all";
+        }
 
         private void FilterBtn_Click(object sender, RoutedEventArgs e)
         {
@@ -56,24 +61,19 @@ namespace DeskIsle.Controls
             var uncompleted = _partition.Todos.Where(t => !t.Completed);
             var completed = _partition.Todos.Where(t => t.Completed);
 
-            if (_filterMode == "active" || _filterMode == "today")
+            _filterMode = NormalizeFilter(_filterMode);
+            if (_filterMode == "active")
             {
                 completed = Enumerable.Empty<TodoItem>();
             }
-            else if (_filterMode == "high")
+            else if (_filterMode == "completed")
             {
-                uncompleted = uncompleted.Where(t => t.Priority == "high");
-                completed = completed.Where(t => t.Priority == "high");
-            }
-            if (_filterMode == "today")
-            {
-                uncompleted = uncompleted.Where(t => TodoDue.IsAttention(t.Due));
+                uncompleted = Enumerable.Empty<TodoItem>();
             }
 
             FilterAllBtn.IsChecked = _filterMode == "all";
             FilterActiveBtn.IsChecked = _filterMode == "active";
-            FilterHighBtn.IsChecked = _filterMode == "high";
-            FilterTodayBtn.IsChecked = _filterMode == "today";
+            FilterCompletedBtn.IsChecked = _filterMode == "completed";
 
             var uncompletedList = uncompleted.ToList();
             var completedList = completed.ToList();
@@ -86,8 +86,9 @@ namespace DeskIsle.Controls
             TodoScrollViewer.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
 
             bool hasCompleted = completedList.Count > 0;
+            bool completedOnly = _filterMode == "completed";
             ClearCompletedBtn.Visibility = _partition.Todos.Any(t => t.Completed) ? Visibility.Visible : Visibility.Collapsed;
-            CompletedSectionHeader.Visibility = hasCompleted ? Visibility.Visible : Visibility.Collapsed;
+            CompletedSectionHeader.Visibility = hasCompleted && !completedOnly ? Visibility.Visible : Visibility.Collapsed;
             CompletedTitle.Text = $"已完成 ({completedList.Count})";
             UpdateCompletedVisibility();
 
@@ -109,7 +110,8 @@ namespace DeskIsle.Controls
         private void UpdateCompletedVisibility()
         {
             CompletedChevron.Text = _isCompletedCollapsed ? "\uE76C" : "\uE70D";
-            CompletedItemsControl.Visibility = _isCompletedCollapsed ? Visibility.Collapsed : Visibility.Visible;
+            bool showCompleted = _filterMode == "completed" || !_isCompletedCollapsed;
+            CompletedItemsControl.Visibility = showCompleted ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void InputBox_KeyDown(object sender, KeyEventArgs e)
@@ -343,46 +345,17 @@ namespace DeskIsle.Controls
             }
         }
 
-        private void ContextMenuToggle_Click(object sender, RoutedEventArgs e)
+        private void TodoContextMenu_Opening(object sender, ContextMenuEventArgs e)
         {
-            if (sender is MenuItem mi && mi.DataContext is TodoItem item)
+            if (_partition == null || !_partition.Todos.Any(t => t.Completed))
             {
-                item.Completed = !item.Completed;
-                UpdateView();
-                _onDataChanged?.Invoke();
+                e.Handled = true;
             }
-        }
-
-        private void ContextMenuSetHighPriority_Click(object sender, RoutedEventArgs e) => SetPriority(sender, "high");
-        private void ContextMenuSetMediumPriority_Click(object sender, RoutedEventArgs e) => SetPriority(sender, "medium");
-        private void ContextMenuSetLowPriority_Click(object sender, RoutedEventArgs e) => SetPriority(sender, "low");
-
-        private void ContextMenuDueToday_Click(object sender, RoutedEventArgs e) => SetDue(sender, DateTime.Today);
-
-        private void ContextMenuDueTomorrow_Click(object sender, RoutedEventArgs e)
-            => SetDue(sender, DateTime.Today.AddDays(1));
-
-        private void ContextMenuClearDue_Click(object sender, RoutedEventArgs e)
-        {
-            if (TodoFromMenu(sender) is TodoItem item) ApplyDue(item, null);
-        }
-
-        private void ContextMenuPickDue_Click(object sender, RoutedEventArgs e)
-        {
-            if (TodoFromMenu(sender) is TodoItem item) PickDue(item);
         }
 
         private void DueLabel_Click(object sender, RoutedEventArgs e)
         {
             if (sender is FrameworkElement fe && fe.DataContext is TodoItem item) PickDue(item);
-        }
-
-        private static TodoItem? TodoFromMenu(object sender)
-            => sender is MenuItem mi ? mi.DataContext as TodoItem : null;
-
-        private void SetDue(object sender, DateTime date)
-        {
-            if (TodoFromMenu(sender) is TodoItem item) ApplyDue(item, TodoDue.Store(date));
         }
 
         private void ApplyDue(TodoItem item, string? due)
@@ -418,37 +391,6 @@ namespace DeskIsle.Controls
             if (win.ShowDialog() == true && picker.SelectedDate is DateTime chosen)
             {
                 ApplyDue(item, TodoDue.Store(chosen));
-            }
-        }
-
-        private void SetPriority(object sender, string priority)
-        {
-            if (sender is MenuItem mi && mi.DataContext is TodoItem item)
-            {
-                item.Priority = priority;
-                UpdateView();
-                _onDataChanged?.Invoke();
-            }
-        }
-
-        private void ContextMenuEdit_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is MenuItem mi && mi.DataContext is TodoItem item)
-            {
-                // 两个列表都要查：已完成区的行只存在于 CompletedItemsControl，
-                // 原先只查 TodoItemsControl 会让已完成行的右键编辑静默失效。
-                foreach (var itemsControl in new ItemsControl[] { TodoItemsControl, CompletedItemsControl })
-                {
-                    var container = itemsControl.ItemContainerGenerator.ContainerFromItem(item) as FrameworkElement;
-                    if (container == null) continue;
-                    var textBlock = FindVisualChild<TextBlock>(container, "DisplayText");
-                    var grid = textBlock?.Parent as Grid;
-                    if (textBlock != null && grid != null)
-                    {
-                        StartInlineEdit(textBlock, grid, (item.Text ?? string.Empty).Length);
-                        return;
-                    }
-                }
             }
         }
 

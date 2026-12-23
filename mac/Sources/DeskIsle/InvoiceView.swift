@@ -17,69 +17,153 @@ struct InvoiceView: View {
     private var visible: [[String: Any]] {
         InvoiceCatalog.visible(items, filter: filter, query: query, sortBy: sortBy, order: sortOrder)
     }
-    private var monthlyTotal: Double { InvoiceCatalog.monthlyUnreimbursedTotal(items) }
+    private var unreimbursedVisible: [[String: Any]] {
+        visible.filter { !InvoiceCatalog.isReimbursed($0) }
+    }
+    private var reimbursedVisible: [[String: Any]] {
+        visible.filter { InvoiceCatalog.isReimbursed($0) }
+    }
+    private var groupsReimbursed: Bool { filter == "all" }
+    private var isReimbursedExpanded: Bool {
+        config.bool("isReimbursedExpanded", of: id)
+    }
+    private var hasReimbursed: Bool {
+        items.contains { InvoiceCatalog.isReimbursed($0) }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").font(.system(size: 10)).foregroundStyle(.tertiary)
-                TextField("搜索抬头或金额", text: $query)
-                    .textFieldStyle(.plain)
-                    .noFocusRing()
-                    .font(.system(size: 12))
-                Button("导入") { AppDelegate.shared?.pickAndImportInvoices(id) }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-
-            HStack(spacing: 4) {
-                filterButton("全部", mode: "all")
-                filterButton("未报销", mode: "unreimbursed")
-                filterButton("已报销", mode: "reimbursed")
-                Spacer()
-                sortButton("日期", key: "date")
-                sortButton("金额", key: "amount")
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 4)
-
-            HStack {
-                Text("本月未报销")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text(InvoiceCatalog.formatAmount(monthlyTotal).isEmpty ? "¥0.00" : InvoiceCatalog.formatAmount(monthlyTotal))
-                    .font(.system(size: 11, weight: .semibold))
-            }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 4)
+            PartitionSearchField(text: $query, clearsOnEscape: true)
+                .padding(.horizontal, PartitionFieldStyle.horizontalPadding)
+                .frame(height: PartitionMetrics.chromeRowHeight)
 
             Divider().opacity(0.5)
 
+            HStack(spacing: 6) {
+                filterButton("全部", mode: "all")
+                filterButton("未报销", mode: "unreimbursed")
+                filterButton("已报销", mode: "reimbursed")
+                Spacer(minLength: 0)
+                sortButton("日期", key: "date")
+                    .frame(width: PartitionMetrics.invoiceDateColumnWidth, alignment: .trailing)
+                sortButton("金额", key: "amount")
+                    .frame(width: PartitionMetrics.invoiceAmountColumnWidth, alignment: .trailing)
+                Group {
+                    if hasReimbursed {
+                        Button {
+                            AppDelegate.shared?.confirmDeleteReimbursedInvoices(id)
+                        } label: {
+                            Image(systemName: "checkmark.circle.badge.xmark")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("删除已报销发票")
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(width: PartitionMetrics.invoiceActionColumnWidth)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: PartitionMetrics.chromeRowHeight)
+
+            Divider().opacity(0.5)
+            Color.clear.frame(height: PartitionMetrics.chromeSecondRowGap)
+
             if visible.isEmpty {
-                Text(items.isEmpty ? "导入图片或 PDF 发票" : "没有符合筛选的发票")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                invoiceEmptyState
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(visible, id: \.invoiceID) { item in
-                            InvoiceRow(partitionID: id, item: item, directory: config.str("folderPath", of: id) ?? "")
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if groupsReimbursed {
+                            ForEach(unreimbursedVisible, id: \.invoiceRowKey) { item in
+                                InvoiceRow(partitionID: id, item: item, reimbursed: false)
+                            }
+                            if !reimbursedVisible.isEmpty {
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.16)) {
+                                        AppDelegate.shared?.updatePartition(
+                                            id, key: "isReimbursedExpanded", value: !isReimbursedExpanded)
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: isReimbursedExpanded ? "chevron.down" : "chevron.right")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .frame(width: 14, height: 14, alignment: .center)
+                                        Text("已报销 (\(reimbursedVisible.count))")
+                                            .font(.system(size: 11, weight: .medium))
+                                        Spacer()
+                                    }
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 8)
+                                    .frame(height: PartitionMetrics.invoiceReimbursedHeaderHeight)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+
+                                if isReimbursedExpanded {
+                                    ForEach(reimbursedVisible, id: \.invoiceRowKey) { item in
+                                        InvoiceRow(partitionID: id, item: item, reimbursed: true)
+                                    }
+                                }
+                            }
+                        } else {
+                            ForEach(visible, id: \.invoiceRowKey) { item in
+                                InvoiceRow(partitionID: id, item: item,
+                                           reimbursed: InvoiceCatalog.isReimbursed(item))
+                            }
                         }
                     }
                 }
+                .contextMenu { invoiceContextMenu }
             }
         }
+        .padding(.bottom, PartitionMetrics.contentInset)
         .background(isTargeted ? Color.accentColor.opacity(0.08) : Color.clear)
+        .contextMenu { invoiceContextMenu }
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             loadDroppedPaths(providers) { paths in
                 AppDelegate.shared?.importInvoices(id, paths: paths)
             }
             return true
+        }
+    }
+
+    @ViewBuilder
+    private var invoiceEmptyState: some View {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            VStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 26))
+                    .foregroundStyle(.secondary)
+                Text("未找到与“\(query)”匹配的发票")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                Button("清除搜索（Esc）") {
+                    query = ""
+                }
+                .font(.system(size: 11))
+                .buttonStyle(.link)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 8)
+        } else {
+            Text(items.isEmpty ? "拖入图片或 PDF 发票" : "没有符合筛选的发票")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private var invoiceContextMenu: some View {
+        if hasReimbursed {
+            Button("删除已报销发票") {
+                AppDelegate.shared?.confirmDeleteReimbursedInvoices(id)
+            }
         }
     }
 
@@ -104,58 +188,63 @@ struct InvoiceView: View {
 
 private extension Dictionary where Key == String, Value == Any {
     var invoiceID: String { (self["id"] as? String) ?? "" }
+    var invoiceRowKey: String {
+        invoiceID + (InvoiceCatalog.isReimbursed(self) ? "-1" : "-0")
+    }
 }
 
 struct InvoiceRow: View {
     let partitionID: String
     let item: [String: Any]
-    let directory: String
+    let reimbursed: Bool
+    @State private var hovering = false
 
     private var fileName: String { (item["fileName"] as? String) ?? "" }
     private var title: String {
         InvoiceCatalog.displayTitle(title: item["title"] as? String, fileName: fileName)
     }
     private var amountText: String {
-        let formatted = InvoiceCatalog.formatAmount(InvoiceCatalog.amountValue(item["amount"]))
-        return formatted
+        InvoiceCatalog.formatAmount(InvoiceCatalog.amountValue(item["amount"]))
     }
     private var dateText: String {
-        let label = InvoiceCatalog.dateLabel(item["date"] as? String)
-        let kind = (fileName as NSString).pathExtension.uppercased()
-        if label.isEmpty { return kind }
-        return kind.isEmpty ? label : "\(label) · \(kind)"
+        InvoiceCatalog.dateLabel(item["date"] as? String)
     }
-    private var reimbursed: Bool { (item["reimbursed"] as? Bool) ?? false }
-    private var path: String { InvoiceStore.storedPath(directory: directory, fileName: fileName) }
+    private var invoiceID: String { (item["id"] as? String) ?? "" }
 
     var body: some View {
-        HStack(spacing: 8) {
-            thumbnail
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(title)
-                        .font(.system(size: 12, weight: .medium))
-                        .lineLimit(1)
-                    if reimbursed {
-                        Text("已报")
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundStyle(.green)
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(Color.green.opacity(0.15)))
-                    }
-                }
-                Text(dateText)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+        HStack(spacing: 6) {
+            Button {
+                AppDelegate.shared?.setInvoiceReimbursed(partitionID,
+                                                         invoiceID: invoiceID,
+                                                         reimbursed: !reimbursed)
+            } label: {
+                Image(systemName: reimbursed ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 14))
+                    .foregroundStyle(reimbursed ? Color.green : Color.secondary)
             }
-            Spacer(minLength: 4)
+            .buttonStyle(.plain)
+            .help(reimbursed ? "取消报销" : "标记为已报销")
+
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .strikethrough(reimbursed)
+                .foregroundStyle(reimbursed ? Color.secondary : Color.primary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(dateText)
+                .font(.system(size: 10))
+                .strikethrough(reimbursed)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(width: PartitionMetrics.invoiceDateColumnWidth, alignment: .trailing)
             Text(amountText)
                 .font(.system(size: 12, weight: .semibold))
+                .strikethrough(reimbursed)
+                .foregroundStyle(reimbursed ? Color.secondary : Color.primary)
                 .lineLimit(1)
+                .frame(width: PartitionMetrics.invoiceAmountColumnWidth, alignment: .trailing)
             Button {
-                AppDelegate.shared?.copyInvoiceFile(partitionID, invoiceID: (item["id"] as? String) ?? "")
+                AppDelegate.shared?.copyInvoiceFile(partitionID, invoiceID: invoiceID)
             } label: {
                 Image(systemName: "doc.on.doc")
                     .font(.system(size: 10))
@@ -163,42 +252,35 @@ struct InvoiceRow: View {
             }
             .buttonStyle(.plain)
             .help("复制这张发票文件")
+            .frame(width: PartitionMetrics.invoiceActionColumnWidth)
+            if hovering {
+                Button {
+                    AppDelegate.shared?.confirmDeleteInvoice(partitionID, invoiceID: invoiceID)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("删除这张发票")
+            }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 8)
+        .frame(height: PartitionMetrics.invoiceRowHeight)
         .contentShape(Rectangle())
         .onTapGesture {
             guard let config = AppDelegate.shared?.config else { return }
             InvoiceDetailController.shared.show(partitionID: partitionID,
-                                                invoiceID: (item["id"] as? String) ?? "",
+                                                invoiceID: invoiceID,
                                                 config: config)
         }
+        .onHover { hovering = $0 }
         .contextMenu {
-            Button("打开详情") {
-                InvoiceDetailController.shared.show(partitionID: partitionID,
-                                                    invoiceID: (item["id"] as? String) ?? "",
-                                                    config: AppDelegate.shared!.config)
+            if AppDelegate.shared?.config.invoices(of: partitionID).contains(where: { InvoiceCatalog.isReimbursed($0) }) == true {
+                Button("删除已报销发票") {
+                    AppDelegate.shared?.confirmDeleteReimbursedInvoices(partitionID)
+                }
             }
-            Button("复制文件") {
-                AppDelegate.shared?.copyInvoiceFile(partitionID, invoiceID: (item["id"] as? String) ?? "")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var thumbnail: some View {
-        if let image = InvoiceRecognizer.thumbnail(filePath: path, side: 32) {
-            Image(nsImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 32, height: 32)
-                .clipped()
-                .cornerRadius(4)
-        } else {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(Color.primary.opacity(0.08))
-                .frame(width: 32, height: 32)
-                .overlay(Text((fileName as NSString).pathExtension.uppercased()).font(.system(size: 8)))
         }
     }
 }

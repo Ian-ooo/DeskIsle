@@ -34,7 +34,7 @@ namespace DeskIsle.Views
                 return;
             }
             // 分区被真正展开（点标题栏 / 设置面板取消折叠 / 导入配置）后，预览态必须作废：
-            // 否则随后鼠标离开会走 EndHoverPeek，把「已展开」的窗口又收成 44 并藏掉内容。
+            // 否则随后鼠标离开会走 EndHoverPeek，把「已展开」的窗口又收成 40 并藏掉内容。
             // 这里只清状态、不碰 HeightProperty —— ToggleCollapse 的展开动画可能正在跑。
             if (!Model.IsCollapsed && _isHoverPeeked)
             {
@@ -233,7 +233,7 @@ namespace DeskIsle.Views
             // Fluent Chevron Glyph: &#xE70D; (ChevronDown) / &#xE70E; (ChevronUp)
             CollapseBtn.Content = Model.IsCollapsed ? "\uE70D" : "\uE70E";
             // ⚠️ 三段式口径：B+C 常驻挂载，**不**按 IsCollapsed / _isHoverPeeked 切 Visibility。
-            // 旧实现在折叠瞬间卸载内容，窗口还要 280ms 才缩到 44，于是出现空灰窗口闪白；
+            // 旧实现在折叠瞬间卸载内容，窗口还要 280ms 才缩到 40，于是出现空灰窗口闪白；
             // hover peek 期间任何一次 RefreshChrome（主题切换 / 配置热重载）也会把刚展开的
             // 内容又藏回去，只剩一个被拉高的空窗口。
             // 现在露出多少只由 RevealWindow.Clip 决定，A 的 Padding 恒定不改（A 恒不动）。

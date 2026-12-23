@@ -103,8 +103,8 @@ struct PartitionHeaderView: View {
                 .frame(width: 172)   // 10 个汉字（12.5pt ≈ 125pt）+ emoji(20pt) + padding(24pt)
                 .fixedSize(horizontal: true, vertical: false)
             } else {
-                // 单行 + 尾部截断：标题栏高度固定 44pt，一旦换行会把标题栏撑高、
-                // 与折叠态（仅 44pt）和 autoFitHeight 的 headerHeight 假设打架。
+                // 单行 + 尾部截断：标题栏高度固定 40pt，一旦换行会把标题栏撑高、
+                // 与折叠态（仅 40pt）和 autoFitHeight 的 headerHeight 假设打架。
                 Text(config.str("title", of: id) ?? type)
                     .font(DeskFont.header)
                     .foregroundStyle(headerColor)
@@ -129,7 +129,7 @@ struct PartitionHeaderView: View {
             }
 
             Color.clear
-                .frame(maxWidth: .infinity, maxHeight: 44)
+                .frame(maxWidth: .infinity, maxHeight: PartitionMetrics.headerHeight)
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     if AppDelegate.shared?.blockedByLock(id, action: "折叠") != true {
@@ -191,7 +191,7 @@ struct PartitionHeaderView: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 44)   // 固定标题栏高度，内容垂直居中（与折叠高度/autoFitHeight 的 header=44 一致）
+        .frame(height: PartitionMetrics.headerHeight)   // 固定标题栏高度，内容垂直居中
     }
 
     // MARK: - 标题行内重命名

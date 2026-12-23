@@ -16,7 +16,7 @@ final class TopBarPanel: NSPanel {
     /// 左右至少留出的空间，防止顶栏在窄屏上贴边。
     static let maxWidthInset: CGFloat = 40
 
-    /// 本顶栏所属显示器。多显示器下每屏一个顶栏实例，各自只控制本屏分区。
+    /// 本顶栏所属显示器。顶栏只建在主屏上，控制主屏分区。
     let screenID: CGDirectDisplayID
 
     /// 订阅配置变化以重算宽度（按钮增减会改变内容宽度）。

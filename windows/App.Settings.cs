@@ -27,7 +27,8 @@ namespace DeskIsle
         /// </summary>
         public void OpenNewPartitionDialog(System.Windows.Forms.Screen? target = null)
         {
-            var screen = target ?? MonitorService.ScreenUnderCursor();
+            var screen = MonitorService.PrimaryScreen();
+            _ = target;
             var sid = MonitorService.DeviceIdOf(screen);
 
             // 取一个已在目标屏上的窗口做 DPI 换算参考（多屏缩放不同）
@@ -37,6 +38,7 @@ namespace DeskIsle
             var workArea = MonitorService.WorkingAreaDIP(screen, anchor);
 
             var dlg = new NewPartitionDialog(_config);
+            MonitorService.CenterOnPrimary(dlg);
             if (dlg.ShowDialog() == true && dlg.ResultPartition != null)
             {
                 var model = dlg.ResultPartition;
@@ -51,12 +53,15 @@ namespace DeskIsle
                 {
                     try
                     {
-                        model.FolderPath = InvoiceStore.CreateZoneDirectory(InvoiceStore.AppSupportDirectory(), model.Id);
+                        if (!string.IsNullOrWhiteSpace(model.FolderPath))
+                            model.FolderPath = InvoiceStore.EnsureDirectory(model.FolderPath);
+                        else
+                            model.FolderPath = InvoiceStore.CreateZoneDirectory(InvoiceStore.AppSupportDirectory(), model.Id);
                         model.Invoices ??= new System.Collections.Generic.List<InvoiceItem>();
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show("无法创建发票目录：" + ex.Message, "新建分区");
+                        System.Windows.MessageBox.Show("无法创建发票目录：" + ex.Message, "新建分区");
                         return;
                     }
                 }
@@ -85,6 +90,7 @@ namespace DeskIsle
                 ApplyHotkeySettings();
                 GlobalSearchWindow.InvalidateDirectoryCache();
             });
+            MonitorService.CenterOnPrimary(dlg);
             dlg.ShowDialog();
 
             // 设置面板里可能加了 / 删了布局预设，托盘菜单下次下拉时会自行重建，

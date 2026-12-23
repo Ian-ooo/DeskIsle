@@ -338,12 +338,9 @@ extension AppDelegate {
             case "active":
                 uncTodos = todos.filter { !$0.completed }
                 compTodos = []
-            case "high":
-                uncTodos = todos.filter { !$0.completed && $0.priority == "high" }
-                compTodos = todos.filter { $0.completed && $0.priority == "high" }
-            case "today":
-                uncTodos = todos.filter { !$0.completed && TodoDue.isAttention($0.due) }
-                compTodos = []
+            case "completed":
+                uncTodos = []
+                compTodos = todos.filter { $0.completed }
             default:
                 uncTodos = todos.filter { !$0.completed }
                 compTodos = todos.filter { $0.completed }
@@ -355,21 +352,35 @@ extension AppDelegate {
             let multilineCount = PartitionMetrics.todoMultilineCount(
                 texts: uncTodos.map { $0.text }, width: targetW)
 
-            contentH = PartitionMetrics.todoContentHeight(
-                uncompletedCount: uncTodos.count,
-                completedCount: compTodos.count,
-                isCompletedCollapsed: !isExpanded,
-                multilineCount: multilineCount
-            )
+            if mode == "completed" {
+                contentH = PartitionMetrics.todoContentHeight(count: compTodos.count)
+            } else {
+                contentH = PartitionMetrics.todoContentHeight(
+                    uncompletedCount: uncTodos.count,
+                    completedCount: compTodos.count,
+                    isCompletedCollapsed: !isExpanded,
+                    multilineCount: multilineCount
+                )
+            }
         case "invoice":
-            let n = InvoiceCatalog.visible(
+            let filter = config.str("invoiceFilter", of: id) ?? "all"
+            let visible = InvoiceCatalog.visible(
                 config.invoices(of: id),
-                filter: config.str("invoiceFilter", of: id) ?? "all",
+                filter: filter,
                 query: "",
                 sortBy: config.str("invoiceSortBy", of: id) ?? "date",
                 order: config.str("invoiceSortOrder", of: id) ?? "desc"
-            ).count
-            contentH = PartitionMetrics.invoiceContentHeight(count: n)
+            )
+            if filter == "all" {
+                let reimbursed = visible.filter { InvoiceCatalog.isReimbursed($0) }.count
+                contentH = PartitionMetrics.invoiceContentHeight(
+                    unreimbursedCount: visible.count - reimbursed,
+                    reimbursedCount: reimbursed,
+                    isReimbursedCollapsed: !config.bool("isReimbursedExpanded", of: id)
+                )
+            } else {
+                contentH = PartitionMetrics.invoiceContentHeight(count: visible.count)
+            }
         case "portal":
             let path = effectiveBrowsePath(id)   // 子文件夹浏览中 → 用当前目录，而不是根目录
             let n = portalEntryCount(path)
@@ -404,10 +415,10 @@ extension AppDelegate {
         // ⚠️ 折叠态默认**保持折叠**：此前这里无条件写 `isCollapsed = false`，
         // 于是跑一次「所有分区自适应高度」会把所有折叠中的分区一次性全部展开 ——
         // 折叠本来就是为了省地方。保持折叠时只更新「存储的展开高度」（下次展开即生效），
-        // 屏幕上的窗口仍保持标题栏高度（44）；只有显式入口才顺势展开。
+        // 屏幕上的窗口仍保持标题栏高度（40）；只有显式入口才顺势展开。
         let wasCollapsed = config.bool("isCollapsed", of: id)
         let collapsed = wasCollapsed && !expandIfCollapsed
-        // 夹取位置要按**实际显示高度**算，折叠时用 44，否则会把折叠分区无谓地上移
+        // 夹取位置要按**实际显示高度**算，折叠时用 40，否则会把折叠分区无谓地上移
         let displayH = collapsed ? PartitionMetrics.headerHeight : h
 
         // 越过屏幕右边缘时左移 x

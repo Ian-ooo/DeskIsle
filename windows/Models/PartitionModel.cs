@@ -131,6 +131,10 @@ namespace DeskIsle.Models
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? InvoiceSortOrder { get; set; }
 
+        /// <summary>「全部」下已报销分组是否折叠。缺省折叠，和待办已完成一致。</summary>
+        [JsonPropertyName("isReimbursedCollapsed")]
+        public bool IsReimbursedCollapsed { get; set; } = true;
+
         /// <summary>
         /// 分区级外观（背景色 / 不透明度 / 圆角 / 模糊 / 标题色 / 正文色）。
         /// 三端同一组键，缺省即跟随全局 —— 见 <see cref="PartitionStyle"/> 的说明。

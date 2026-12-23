@@ -6,19 +6,37 @@
              mc:Ignorable="d" 
              d:DesignHeight="200" d:DesignWidth="280"
              AllowDrop="True" Drop="UserControl_Drop" DragOver="UserControl_DragOver">
-    <Grid Margin="8,4,8,8">
+    <Grid Margin="6,0,6,6">
         <Grid.RowDefinitions>
+            <RowDefinition Height="20"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border Grid.Row="0" Background="{DynamicResource SubtleFillBrush}" CornerRadius="4" BorderBrush="{DynamicResource SubtleFillBrush}" BorderThickness="1">
+        <DockPanel Grid.Row="0" Margin="2,0,2,0" LastChildFill="False">
+            <TextBlock x:Name="StatsText"
+                       Text="0 字符 · 0 行"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       FontSize="10"
+                       VerticalAlignment="Center"
+                       DockPanel.Dock="Left"/>
+            <Button x:Name="ExportBtn"
+                    Content="导出"
+                    Background="Transparent"
+                    Foreground="{DynamicResource TextPrimaryBrush}"
+                    BorderThickness="0"
+                    FontSize="10"
+                    Cursor="Hand"
+                    DockPanel.Dock="Right"
+                    Click="ExportBtn_Click"
+                    ToolTip="导出为文本文档 (.txt)"/>
+        </DockPanel>
+        <Border Grid.Row="1" Background="{DynamicResource SubtleFillBrush}" CornerRadius="4" BorderBrush="{DynamicResource SubtleFillBrush}" BorderThickness="1">
             <Grid>
                 <TextBlock x:Name="PlaceholderText"
                            Text="写点什么"
                            Foreground="{DynamicResource TextSecondaryBrush}"
                            FontSize="12"
                            FontFamily="{StaticResource FluentFontFamily}"
-                           Padding="8"
+                           Padding="6"
                            IsHitTestVisible="False"
                            Visibility="Visible"/>
                 <TextBox x:Name="NotesTextBox" 
@@ -31,7 +49,7 @@
                          AcceptsReturn="True" 
                          TextWrapping="Wrap" 
                          VerticalScrollBarVisibility="Auto" 
-                         Padding="8" 
+                         Padding="6" 
                          TextChanged="NotesTextBox_TextChanged"
                          GotKeyboardFocus="NotesTextBox_GotKeyboardFocus"
                          LostKeyboardFocus="NotesTextBox_LostKeyboardFocus"
@@ -40,22 +58,5 @@
                          ContextMenuOpening="NotesTextBox_ContextMenuOpening"/>
             </Grid>
         </Border>
-        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,4,0">
-            <TextBlock x:Name="StatsText"
-                       Text="0 字符 · 0 行"
-                       Foreground="{DynamicResource TextSecondaryBrush}"
-                       FontSize="10"
-                       VerticalAlignment="Center"/>
-            <Button x:Name="ExportBtn"
-                    Content="导出"
-                    Background="Transparent"
-                    Foreground="{DynamicResource TextPrimaryBrush}"
-                    BorderThickness="0"
-                    FontSize="10"
-                    Cursor="Hand"
-                    Margin="6,0,0,0"
-                    Click="ExportBtn_Click"
-                    ToolTip="导出为文本文档 (.txt)"/>
-        </StackPanel>
     </Grid>
 </UserControl>

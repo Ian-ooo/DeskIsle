@@ -33,7 +33,7 @@ namespace DeskIsle.Services
         public const double BottomInset = 40.0;
 
         /// <summary>折叠分区在纵向布局里的占位高度（= 标题栏）</summary>
-        public const double CollapsedHeight = 44.0;
+        public const double CollapsedHeight = 40.0;
         /// <summary>高度未知时的兜底值</summary>
         public const double FallbackHeight = 200.0;
         /// <summary>列式布局的最小可用高度</summary>

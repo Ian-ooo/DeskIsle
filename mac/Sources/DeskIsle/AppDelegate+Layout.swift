@@ -11,7 +11,7 @@ extension AppDelegate {
 
     /// 把**指定屏**当前的分区布局存成命名预设（同屏同名 = 覆盖，即「用当前布局更新」）。
     ///
-    /// 存的是**展开高度**：折叠只是临时查看态，若把 44pt 也存进布局，
+    /// 存的是**展开高度**：折叠只是临时查看态，若把 40pt 也存进布局，
     /// 从折叠状态保存的预设会把所有分区压扁。
     @discardableResult
     func saveLayoutPreset(named rawName: String, onScreenID sid: CGDirectDisplayID? = nil) -> String? {

@@ -11,7 +11,7 @@ namespace DeskIsle.Views
     public partial class TopBarWindow : Window
     {
         private readonly Config _config;
-        /// <summary>本顶栏所属显示器。多显示器下每屏一个顶栏实例，各自只控制本屏分区。</summary>
+        /// <summary>本顶栏所属显示器。顶栏只建在主屏上，控制主屏分区。</summary>
         private readonly System.Windows.Forms.Screen _screen;
         private readonly Action _onNewPartition;
         private readonly Action _onToggleGhost;

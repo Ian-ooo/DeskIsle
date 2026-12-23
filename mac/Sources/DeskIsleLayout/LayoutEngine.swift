@@ -19,17 +19,38 @@ public enum Layout {
 /// 否则会出现「点了自适应，但内容还是被裁剪 / 留白过多」。
 public enum PartitionMetrics {
     /// 标题栏固定高度（折叠态窗口高度也是它）
-    public static let headerHeight: CGFloat = 44
+    public static let headerHeight: CGFloat = 40
     /// 分区最小高度
     public static let minHeight: CGFloat = 150
-    /// 网格视图内边距（上下各一半，见 `gridContentHeight` 的 `2 × gridPadding`）
-    public static let gridPadding: CGFloat = 10
-    /// 网格单行高度（tile 高 64 + 行间距 10，见 `PartitionView` 的 grid）
-    public static let gridRowHeight: CGFloat = 74
-    /// 网格 tile 的最小宽度（决定每行几列）
-    public static let gridTileWidth: CGFloat = 82
-    /// 内容区顶部的工具栏高度
-    public static let gridToolbarHeight: CGFloat = 28
+    /// 标题栏与内容之间的分隔线，计入内容高度。
+    public static let sectionDividerHeight: CGFloat = 1
+    /// 四种分区内容区共用的上下留白。默认高度下顶边和底边距离一致。
+    public static let contentInset: CGFloat = 6
+    /// 标题栏下第一行内容的上留白。第二行和第三行改成同高后，这段留白收进各自的行高里。
+    public static let chromeFirstRowTopInset: CGFloat = 0
+    /// 标题栏下第一行内容与其底部分隔线之间的空隙。两行同高后不再单独加这段。
+    public static let chromeFirstRowBottomGap: CGFloat = 0
+    /// 第三行分隔线下方补的空隙。
+    public static let chromeSecondRowGap: CGFloat = 3
+    /// 第二行、第三行共用高度。两行都按这个高度排，分隔线上下的行带一致。
+    public static let chromeRowHeight: CGFloat = 20
+    /// 网格左右内边距
+    public static let gridPadding: CGFloat = 6
+    /// 网格列间距
+    public static let gridSpacing: CGFloat = 4
+    /// 网格行间距。两行之间只留很窄的空隙，避免图标和文件名之间空出一大截。
+    public static let gridRowSpacing: CGFloat = 4
+    /// 网格文件图标边长。默认 4 列、每列约 72pt 时仍放得下。
+    public static let gridIconSize: CGFloat = 32
+    /// 网格 tile 高度：图标 32 + 间距 2 + 文件名约 12。
+    /// 第三行路径常驻后，默认高度 200 仍要放下两行网格。
+    public static let gridTileHeight: CGFloat = 46
+    /// 网格单行高度（tile + 行间距），给仍按「行高 × 行数」估算的旧口径用。
+    public static let gridRowHeight: CGFloat = 50
+    /// 网格 tile 的最小宽度（决定每行几列）。默认宽 316 时正好 4 列。
+    public static let gridTileWidth: CGFloat = 72
+    /// 内容区顶部固定高度：工具栏 20 + 分隔线 1 + 路径行 20 + 分隔线 1 + 第三行下空隙 3。
+    public static let gridToolbarHeight: CGFloat = 45
 
     // MARK: 便签（notes）度量
     //
@@ -47,16 +68,19 @@ public enum PartitionMetrics {
     public static let notesSidePadding: CGFloat = 13
     /// 便签行高（13pt 系统字体实测 15.31，向上取整）
     public static let notesLineHeight: CGFloat = 16
-    /// 便签文本上下留白与底部字数状态栏固定高度（留白 16 + 底部状态栏 18 = 34）
-    public static let notesVerticalPadding: CGFloat = 34
+    /// 便签第二行字数状态栏高度，与其它分区第二行同为 20。
+    public static let notesStatusHeight: CGFloat = 20
+    /// 便签固定高度：分隔线 1 + 第二行 20 + 分隔线 1 + 行下空隙 3 + 底留白 6 = 31
+    public static let notesVerticalPadding: CGFloat = 31
     /// 13pt 下**半角**字符平均宽度（实测）
     public static let notesHalfWidth: CGFloat = 7.2
     /// 13pt 下**全角**字符宽度（实测）
     public static let notesFullWidth: CGFloat = 12.9
 
-    /// 每行能放几个 tile：可用宽度 ÷ tile 最小宽度，向下取整，至少 1 列。
+    /// 每行能放几个 tile：可用宽度按 tile 宽 + 列间距向下取整，至少 1 列。
     public static func gridColumns(width: CGFloat) -> Int {
-        max(1, Int((width - 2 * gridPadding) / gridTileWidth))
+        let available = width - 2 * gridPadding
+        return max(1, Int((available + gridSpacing) / (gridTileWidth + gridSpacing)))
     }
 
     // MARK: 自适应宽度（分区基准宽度）
@@ -77,23 +101,30 @@ public enum PartitionMetrics {
         return max(minimum, calculated)
     }
 
-    /// portal 的内容高度 = 工具栏 + 行数 × 行高 + 上下留白。
+    /// 网格内容块高度：n 行 tile，行间才加间距。
+    public static func gridBodyHeight(rows: Int) -> CGFloat {
+        let r = max(0, rows)
+        if r == 0 { return 0 }
+        return CGFloat(r) * gridTileHeight + CGFloat(r - 1) * gridRowSpacing
+    }
+
+    /// portal 的内容高度 = 分隔线 + 上下留白 + 工具栏 + 路径行 + 网格内容。
     public static func gridContentHeight(count: Int, width: CGFloat) -> CGFloat {
         let cols = gridColumns(width: width)
         let rows = Int(ceil(Double(max(0, count)) / Double(cols)))
-        return gridToolbarHeight + CGFloat(rows) * gridRowHeight + 2 * gridPadding
+        return sectionDividerHeight + contentInset + gridToolbarHeight + gridBodyHeight(rows: rows)
     }
 
-    /// 列表视图单行高度：行内容（12pt 文本行高 ≈ 15 + 上下 padding 5×2 = 25）
-    /// + `VStack(spacing: 2)` ⇒ 27，向上取整 **28**（与 Windows `ListRowHeight` 同值）。
+    /// 列表视图单行高度：12pt 文本约 15，上下各留 3，合计 **22**。
+    /// 行距只比文字略高一点，避免默认高度里为了铺满把行撑得太空。
     ///
     /// ⚠️ 列表是「一行一条」，网格是「按 tile 宽换行」—— 两者行数差好几倍。
     /// 自适应时按错了视图口径，就会出现「30 个文件只给了 3 行的高度 / 空出一大截」。
-    public static let listRowHeight: CGFloat = 28
+    public static let listRowHeight: CGFloat = 22
 
-    /// portal **列表视图**的内容高度 = 工具栏 + 条目数 × 行高 + 上下留白（与网格同为 10×2）。
+    /// portal **列表视图**的内容高度 = 分隔线 + 上下留白 + 工具栏 + 路径行 + 条目数 × 行高。
     public static func listContentHeight(count: Int) -> CGFloat {
-        gridToolbarHeight + CGFloat(max(0, count)) * listRowHeight + 2 * gridPadding
+        sectionDividerHeight + contentInset + gridToolbarHeight + CGFloat(max(0, count)) * listRowHeight
     }
 
     /// 用户可填的**任一分区高度**的统一夹取：硬下限 140，上限 = 屏幕可用高 - 60。
@@ -179,26 +210,26 @@ public enum PartitionMetrics {
 
     // ── 待办（todo）度量 ──────────────────────────────────────────────
     // 按 TodoView.swift 实测渲染：
-    // - 顶部输入框行：TextField 18 + padding 12 = 30
-    // - 筛选栏：按钮 16 + padding 4 + bottom 4 = 24
+    // - 顶部输入框行：TextField 16 + padding 6 = 22
+    // - 筛选栏：按钮 16 + padding 2 + bottom 2 = 20
     // - 分割线与间距：1
-    // - ScrollView 垂直边距：8
-    // 固定开销 todoChromeHeight = 30 + 24 + 1 + 8 = 63
-    // 单条目 TodoRow：字号 13 (行高 18) + padding 8 + VStack spacing 2 = 28
-    // 折叠分组条「已完成 (N)」：26
+    // - ScrollView 垂直边距：4
+    // 固定开销：分隔线 1 + 底留白 6 + 输入栏 20 + 分割线 1 + 筛选栏 20 + 分割线 1 + 第三行下空隙 3 = 52
+    // 单条目 TodoRow：12pt 文字 + 14pt 圆圈，行高 22
+    // 折叠分组条「已完成 (N)」：22
     // 空状态「暂无待办」图表：68
 
-    /// 待办内容区固定组件总高度（输入栏 + 筛选栏 + 分割线 + 列表留白）
-    public static let todoChromeHeight: CGFloat = 63
+    /// 待办内容区固定组件总高度（分隔线 + 上下留白 + 输入栏 + 分割线 + 筛选栏 + 分割线 + 第二行下空隙）
+    public static let todoChromeHeight: CGFloat = 52
 
     /// 待办单条目高度
-    public static let todoRowHeight: CGFloat = 28
+    public static let todoRowHeight: CGFloat = 22
 
     /// 待办长文本多行额外高度（折行 2 行时）
     public static let todoMultilineExtraHeight: CGFloat = 16
 
     /// 折叠的「已完成 (N)」分组头高度
-    public static let todoCompletedHeaderHeight: CGFloat = 26
+    public static let todoCompletedHeaderHeight: CGFloat = 22
 
     /// 空状态占位高度
     public static let todoEmptyContentHeight: CGFloat = 68
@@ -257,16 +288,39 @@ public enum PartitionMetrics {
     }
 
     // ── 发票（invoice）度量 ──────────────────────────────────────────
-    // 搜索+导入 28、筛选排序 22、本月合计 18、分隔与留白 10 → chrome 78
-    // 单行：缩略图 32 + 上下 padding 12 = 44
-    public static let invoiceChromeHeight: CGFloat = 78
-    public static let invoiceRowHeight: CGFloat = 44
+    // 搜索栏 20、分隔线 1、筛选栏 20、分隔线 1、第三行下空隙 3 → chrome 45
+    // 单行：圆圈 + 抬头 + 日期 + 金额，行高 22，和待办同一档
+    public static let invoiceChromeHeight: CGFloat = 45
+    public static let invoiceDateColumnWidth: CGFloat = 48
+    public static let invoiceAmountColumnWidth: CGFloat = 80
+    public static let invoiceActionColumnWidth: CGFloat = 16
+    public static let invoiceRowHeight: CGFloat = 22
+    public static let invoiceReimbursedHeaderHeight: CGFloat = 22
     public static let invoiceEmptyContentHeight: CGFloat = 64
 
     public static func invoiceContentHeight(count: Int) -> CGFloat {
-        let c = max(0, count)
-        if c == 0 { return invoiceChromeHeight + invoiceEmptyContentHeight }
-        return invoiceChromeHeight + CGFloat(c) * invoiceRowHeight
+        invoiceContentHeight(unreimbursedCount: count, reimbursedCount: 0, isReimbursedCollapsed: true)
+    }
+
+    /// 「全部」下已报销单独成组：有已报销时多一条折叠头，展开后再计入那些行。
+    public static func invoiceContentHeight(
+        unreimbursedCount: Int,
+        reimbursedCount: Int = 0,
+        isReimbursedCollapsed: Bool = true
+    ) -> CGFloat {
+        let unc = max(0, unreimbursedCount)
+        let re = max(0, reimbursedCount)
+        if unc == 0 && re == 0 {
+            return sectionDividerHeight + contentInset + invoiceChromeHeight + invoiceEmptyContentHeight
+        }
+        var body = CGFloat(unc) * invoiceRowHeight
+        if re > 0 {
+            body += invoiceReimbursedHeaderHeight
+            if !isReimbursedCollapsed {
+                body += CGFloat(re) * invoiceRowHeight
+            }
+        }
+        return sectionDividerHeight + contentInset + invoiceChromeHeight + body
     }
 
     /// 窗口高度 = 标题栏 + 内容，并夹在 [下限, 屏幕可用高 - 60] 之间。
@@ -311,7 +365,7 @@ public enum LayoutEngine {
     /// 分区底部保留的安全边距
     public static let bottomInset: Double = 40
     /// 折叠分区在纵向布局里的占位高度（= 标题栏）
-    public static let collapsedHeight: Double = 44
+    public static let collapsedHeight: Double = 40
     /// 高度未知时的兜底值
     public static let fallbackHeight: Double = 200
     /// 纵向布局的最小可用高度

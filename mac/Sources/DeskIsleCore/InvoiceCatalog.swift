@@ -44,8 +44,19 @@ public enum InvoiceCatalog {
         return "\(m)月\(d)日"
     }
 
+    /// JSON 里的报销标记可能是 Bool，也可能是 0/1。两种都认，避免列表分组和行样式各读各的。
+    public static func isReimbursed(_ item: [String: Any]) -> Bool {
+        if let value = item["reimbursed"] as? Bool { return value }
+        if let number = item["reimbursed"] as? NSNumber { return number.boolValue }
+        if let number = item["reimbursed"] as? Int { return number != 0 }
+        if let text = item["reimbursed"] as? String {
+            return ["1", "true", "yes"].contains(text.lowercased())
+        }
+        return false
+    }
+
     public static func matchesFilter(_ item: [String: Any], mode: String) -> Bool {
-        let reimbursed = (item["reimbursed"] as? Bool) ?? false
+        let reimbursed = isReimbursed(item)
         switch mode {
         case "unreimbursed": return !reimbursed
         case "reimbursed": return reimbursed
@@ -111,7 +122,7 @@ public enum InvoiceCatalog {
         let month = calendar.component(.month, from: now)
         var sum = 0.0
         for item in items {
-            if (item["reimbursed"] as? Bool) == true { continue }
+            if isReimbursed(item) { continue }
             guard let amount = amountValue(item["amount"]) else { continue }
             guard let date = InvoiceFields.parseDate((item["date"] as? String) ?? "") else { continue }
             let parts = date.split(separator: "-")
