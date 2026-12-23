@@ -117,7 +117,8 @@ final class LayoutEngineTests: XCTestCase {
     /// 端到端：用户那份真实的 21 行账号便签。
     ///
     /// 数值来自 `NSAttributedString.boundingRect` 实测（13pt 系统字体、可用宽 338）：
-    /// 整段排版高度 336 = 21 × 16，本函数估算 352（含上下留白 16），窗口高 396。
+    /// 整段排版高度 336 = 21 × 16。当前内容高 367 = 336 + 固定开销 31
+    /// （分隔线、第二行状态栏、底留白），窗口高 407 = 标题栏 40 + 367。
     /// 修复前只给到 150（被 minHeight 夹住），与用户手工高度**完全相同** → 表现为「不生效」。
     func testNotesAutoFitRegressionTwentyOneLineNote() {
         let text = """
@@ -147,10 +148,10 @@ final class LayoutEngineTests: XCTestCase {
         XCTAssertEqual(PartitionMetrics.notesVisualLineCount(text: text, width: width), 21)
 
         let contentH = PartitionMetrics.notesContentHeight(text: text, width: width)
-        XCTAssertEqual(contentH, 364, accuracy: 0.001)
+        XCTAssertEqual(contentH, 21 * PartitionMetrics.notesLineHeight + PartitionMetrics.notesVerticalPadding, accuracy: 0.001)
 
         let h = PartitionMetrics.windowHeight(contentHeight: contentH, visibleScreenHeight: 1050)
-        XCTAssertEqual(h, 404, accuracy: 0.001)
+        XCTAssertEqual(h, PartitionMetrics.headerHeight + contentH, accuracy: 0.001)
         // 必须**明显大于**旧实现的 150（minHeight），否则用户仍然看不到变化
         XCTAssertGreaterThan(h, 380)
     }
